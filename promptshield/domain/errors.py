@@ -1,0 +1,39 @@
+"""Exception hierarchy for PromptShield.
+
+Every error raised on purpose by PromptShield derives from ``PromptShieldError``
+so that callers can catch the whole family with a single ``except`` clause.
+"""
+
+
+class PromptShieldError(Exception):
+    """Base class for all PromptShield errors."""
+
+
+class InvalidValueError(PromptShieldError):
+    """A domain value object was created with a value that breaks its invariant."""
+
+
+class PolicyConfigError(PromptShieldError):
+    """The policy configuration is missing, malformed or semantically invalid."""
+
+
+class UnknownPolicyProfileError(PolicyConfigError):
+    """A policy profile was requested that the active policy does not define."""
+
+    def __init__(self, profile_name: str, available: list[str]) -> None:
+        super().__init__(
+            f"Unknown policy profile '{profile_name}'. Available profiles: {', '.join(available)}"
+        )
+        self.profile_name = profile_name
+
+
+class DetectorError(PromptShieldError):
+    """A detector failed while analysing text."""
+
+    def __init__(self, detector_name: str, reason: str) -> None:
+        super().__init__(f"Detector '{detector_name}' failed: {reason}")
+        self.detector_name = detector_name
+
+
+class ProviderUnavailableError(PromptShieldError):
+    """An external provider (LLM, embeddings, classifier) cannot be reached or loaded."""
