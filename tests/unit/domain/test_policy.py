@@ -1,0 +1,97 @@
+import pytest
+
+from promptshield.domain.errors import PolicyConfigError, UnknownPolicyProfileError
+from promptshield.domain.models import RiskScore, Verdict
+from promptshield.domain.policy import (
+    OutputRules,
+    Policy,
+    PolicyProfile,
+    ScoreThresholds,
+    TierThresholds,
+)
+
+
+class TestScoreThresholds:
+    thresholds = ScoreThresholds(allow_below=0.35, block_above=0.75)
+
+    def test_allows_score_below_allow_threshold(self) -> None:
+        assert self.thresholds.verdict_for(RiskScore(0.34)) is Verdict.ALLOW
+
+    def test_sanitizes_score_equal_to_allow_threshold(self) -> None:
+        assert self.thresholds.verdict_for(RiskScore(0.35)) is Verdict.SANITIZE
+
+    def test_sanitizes_score_equal_to_block_threshold(self) -> None:
+        assert self.thresholds.verdict_for(RiskScore(0.75)) is Verdict.SANITIZE
+
+    def test_blocks_score_above_block_threshold(self) -> None:
+        assert self.thresholds.verdict_for(RiskScore(0.76)) is Verdict.BLOCK
+
+    def test_rejects_allow_threshold_above_block_threshold(self) -> None:
+        with pytest.raises(PolicyConfigError, match="must not exceed"):
+            ScoreThresholds(allow_below=0.8, block_above=0.75)
+
+    @pytest.mark.parametrize(("allow", "block"), [(-0.1, 0.5), (0.2, 1.5)])
+    def test_rejects_thresholds_outside_unit_interval(self, allow: float, block: float) -> None:
+        with pytest.raises(PolicyConfigError, match=r"within \[0.0, 1.0\]"):
+            ScoreThresholds(allow_below=allow, block_above=block)
+
+
+class TestOutputRules:
+    rules = OutputRules(block_on=frozenset({"canary_leak"}), sanitize_on=frozenset({"pii"}))
+
+    def test_blocks_when_a_blocking_detector_matched(self) -> None:
+        assert self.rules.verdict_for(["pii", "canary_leak"]) is Verdict.BLOCK
+
+    def test_sanitizes_when_only_a_sanitizing_detector_matched(self) -> None:
+        assert self.rules.verdict_for(["pii"]) is Verdict.SANITIZE
+
+    def test_allows_when_no_listed_detector_matched(self) -> None:
+        assert self.rules.verdict_for(["prompt_leak"]) is Verdict.ALLOW
+
+    def test_empty_rules_allow_everything(self) -> None:
+        assert OutputRules().verdict_for(["canary_leak"]) is Verdict.ALLOW
+
+    def test_rejects_detector_listed_in_both_lists(self) -> None:
+        with pytest.raises(PolicyConfigError, match="both block_on and sanitize_on"):
+            OutputRules(block_on=frozenset({"pii"}), sanitize_on=frozenset({"pii"}))
+
+
+class TestTierThresholds:
+    tiers = TierThresholds(low=0.15, high=0.85)
+
+    @pytest.mark.parametrize("value", [0.1, 0.9])
+    def test_score_outside_band_is_decisive(self, value: float) -> None:
+        assert self.tiers.is_decisive(RiskScore(value))
+
+    @pytest.mark.parametrize("value", [0.15, 0.5, 0.85])
+    def test_score_inside_band_is_not_decisive(self, value: float) -> None:
+        assert not self.tiers.is_decisive(RiskScore(value))
+
+    def test_rejects_low_threshold_above_high_threshold(self) -> None:
+        with pytest.raises(PolicyConfigError, match="low_threshold"):
+            TierThresholds(low=0.9, high=0.1)
+
+
+class TestPolicy:
+    default_profile = PolicyProfile(
+        name="default", input_thresholds=ScoreThresholds(allow_below=0.35, block_above=0.75)
+    )
+    tiers = TierThresholds(low=0.15, high=0.85)
+
+    def test_returns_requested_profile(self) -> None:
+        policy = Policy({"default": self.default_profile}, self.tiers)
+
+        assert policy.profile("default") is self.default_profile
+
+    def test_raises_specific_error_for_unknown_profile(self) -> None:
+        policy = Policy({"default": self.default_profile}, self.tiers)
+
+        with pytest.raises(UnknownPolicyProfileError, match=r"'strict'.*default"):
+            policy.profile("strict")
+
+    def test_rejects_policy_without_profiles(self) -> None:
+        with pytest.raises(PolicyConfigError, match="at least one profile"):
+            Policy({}, self.tiers)
+
+    def test_profile_without_output_rules_defaults_to_empty_rules(self) -> None:
+        assert self.default_profile.output_rules == OutputRules()
