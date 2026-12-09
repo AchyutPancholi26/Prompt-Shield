@@ -12,11 +12,13 @@ def _settings_without_env_file() -> Settings:
 def test_uses_defaults_when_nothing_is_configured(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("PROMPTSHIELD_POLICY_PATH", raising=False)
     monkeypatch.delenv("PROMPTSHIELD_POLICY_PROFILE", raising=False)
+    monkeypatch.delenv("PROMPTSHIELD_RULES_PATH", raising=False)
 
     settings = _settings_without_env_file()
 
     assert settings.policy_path == Path("policies/default.yaml")
     assert settings.policy_profile == "default"
+    assert settings.rules_path == Path("policies/rules.yaml")
 
 
 def test_reads_prefixed_environment_variables(monkeypatch: pytest.MonkeyPatch) -> None:

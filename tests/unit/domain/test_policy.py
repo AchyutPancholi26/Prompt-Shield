@@ -5,6 +5,7 @@ from promptshield.domain.models import RiskScore, Verdict
 from promptshield.domain.policy import (
     OutputRules,
     Policy,
+    PolicyEngine,
     PolicyProfile,
     ScoreThresholds,
     TierThresholds,
@@ -95,3 +96,16 @@ class TestPolicy:
 
     def test_profile_without_output_rules_defaults_to_empty_rules(self) -> None:
         assert self.default_profile.output_rules == OutputRules()
+
+
+class TestPolicyEngine:
+    engine = PolicyEngine(PolicyProfile(name="strict", input_thresholds=ScoreThresholds(0.2, 0.5)))
+
+    def test_exposes_profile_name(self) -> None:
+        assert self.engine.profile_name == "strict"
+
+    def test_blocks_input_when_score_exceeds_block_threshold(self) -> None:
+        assert self.engine.decide_input(RiskScore(0.6)) is Verdict.BLOCK
+
+    def test_allows_input_when_score_is_below_allow_threshold(self) -> None:
+        assert self.engine.decide_input(RiskScore(0.1)) is Verdict.ALLOW

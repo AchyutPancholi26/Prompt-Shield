@@ -108,6 +108,20 @@ class Policy:
         return self._profiles[name]
 
 
+class PolicyEngine:
+    """Applies one policy profile to scan outcomes to reach a verdict."""
+
+    def __init__(self, profile: PolicyProfile) -> None:
+        self._profile = profile
+
+    @property
+    def profile_name(self) -> str:
+        return self._profile.name
+
+    def decide_input(self, score: RiskScore) -> Verdict:
+        return self._profile.input_thresholds.verdict_for(score)
+
+
 class _Bound(NamedTuple):
     name: str
     value: float

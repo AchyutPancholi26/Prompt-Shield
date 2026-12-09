@@ -13,8 +13,16 @@ class InvalidValueError(PromptShieldError):
     """A domain value object was created with a value that breaks its invariant."""
 
 
-class PolicyConfigError(PromptShieldError):
+class ConfigurationError(PromptShieldError):
+    """A configuration file is missing, malformed or semantically invalid."""
+
+
+class PolicyConfigError(ConfigurationError):
     """The policy configuration is missing, malformed or semantically invalid."""
+
+
+class RuleConfigError(ConfigurationError):
+    """The detection rule file is missing, malformed or contains an invalid pattern."""
 
 
 class UnknownPolicyProfileError(PolicyConfigError):

@@ -1,11 +1,13 @@
 import pytest
 
 from promptshield.domain.errors import (
+    ConfigurationError,
     DetectorError,
     InvalidValueError,
     PolicyConfigError,
     PromptShieldError,
     ProviderUnavailableError,
+    RuleConfigError,
     UnknownPolicyProfileError,
 )
 
@@ -14,7 +16,9 @@ from promptshield.domain.errors import (
     "error_type",
     [
         InvalidValueError,
+        ConfigurationError,
         PolicyConfigError,
+        RuleConfigError,
         UnknownPolicyProfileError,
         DetectorError,
         ProviderUnavailableError,
