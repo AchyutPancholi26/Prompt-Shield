@@ -18,3 +18,4 @@ class Settings(BaseSettings):
 
     policy_path: Path = Path("policies/default.yaml")
     policy_profile: str = "default"
+    rules_path: Path = Path("policies/rules.yaml")

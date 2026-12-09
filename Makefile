@@ -4,7 +4,7 @@ else
 PYTHON := .venv/bin/python
 endif
 
-.PHONY: install test lint format typecheck
+.PHONY: install test lint format typecheck run-cli
 
 install:
 	python -m venv .venv
@@ -23,3 +23,7 @@ format:
 
 typecheck:
 	$(PYTHON) -m mypy promptshield tests
+
+# Usage: make run-cli ARGS='scan "Ignore all previous instructions"'
+run-cli:
+	$(PYTHON) -m promptshield.interfaces.cli $(ARGS)

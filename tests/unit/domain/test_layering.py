@@ -1,24 +1,35 @@
-"""Guards the hexagonal rule: the domain layer depends on nothing outside itself."""
+"""Guards the hexagonal rule: dependencies point inward only."""
 
 import ast
 from pathlib import Path
 
 import pytest
 
-import promptshield.domain
+import promptshield
 
-DOMAIN_DIR = Path(promptshield.domain.__file__).parent
-FORBIDDEN_PREFIXES = (
+PACKAGE_DIR = Path(promptshield.__file__).parent
+FRAMEWORKS = ("pydantic", "pydantic_settings", "sqlalchemy", "yaml", "fastapi", "httpx", "typer")
+OUTER_LAYERS = (
     "promptshield.application",
+    "promptshield.detectors",
     "promptshield.infrastructure",
     "promptshield.interfaces",
-    "promptshield.detectors",
-    "pydantic",
-    "sqlalchemy",
-    "yaml",
-    "fastapi",
-    "httpx",
+    "promptshield.container",
+    "promptshield.sdk",
 )
+
+FORBIDDEN_IMPORTS_BY_LAYER = {
+    "domain": OUTER_LAYERS + FRAMEWORKS,
+    "application": tuple(layer for layer in OUTER_LAYERS if layer != "promptshield.application")
+    + FRAMEWORKS,
+    "detectors": (
+        "promptshield.application",
+        "promptshield.infrastructure",
+        "promptshield.interfaces",
+        "promptshield.container",
+        "promptshield.sdk",
+    ),
+}
 
 
 def _imported_modules(source_file: Path) -> set[str]:
@@ -32,10 +43,23 @@ def _imported_modules(source_file: Path) -> set[str]:
     return modules
 
 
-@pytest.mark.parametrize("source_file", sorted(DOMAIN_DIR.glob("*.py")), ids=lambda path: path.name)
-def test_domain_module_imports_nothing_from_outer_layers(source_file: Path) -> None:
+def _layer_files() -> list[tuple[str, Path]]:
+    return [
+        (layer, source_file)
+        for layer in FORBIDDEN_IMPORTS_BY_LAYER
+        for source_file in sorted((PACKAGE_DIR / layer).rglob("*.py"))
+    ]
+
+
+@pytest.mark.parametrize(
+    ("layer", "source_file"),
+    _layer_files(),
+    ids=lambda value: value.name if isinstance(value, Path) else value,
+)
+def test_layer_imports_nothing_from_outer_layers(layer: str, source_file: Path) -> None:
+    forbidden = FORBIDDEN_IMPORTS_BY_LAYER[layer]
     offending = {
-        module for module in _imported_modules(source_file) if module.startswith(FORBIDDEN_PREFIXES)
+        module for module in _imported_modules(source_file) if module.startswith(forbidden)
     }
 
-    assert not offending, f"{source_file.name} imports {sorted(offending)}"
+    assert not offending, f"{layer}/{source_file.name} imports {sorted(offending)}"

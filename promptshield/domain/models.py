@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from collections.abc import Iterable
+from dataclasses import dataclass, field, replace
 from enum import Enum, IntEnum
 
 from promptshield.domain.errors import InvalidValueError
@@ -53,7 +54,7 @@ class RiskScore:
         return self.value > threshold
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, order=True)
 class Span:
     """A half-open character range ``[start, end)`` inside a text."""
 
@@ -66,27 +67,107 @@ class Span:
         if self.end < self.start:
             raise InvalidValueError(f"Span end ({self.end}) must be >= start ({self.start})")
 
+    def touches(self, other: Span) -> bool:
+        return self.start <= other.end and other.start <= self.end
+
+
+def merge_spans(spans: Iterable[Span]) -> tuple[Span, ...]:
+    """Sorts spans and merges those that overlap or touch."""
+    merged: list[Span] = []
+    for span in sorted(spans):
+        if merged and merged[-1].touches(span):
+            merged[-1] = Span(merged[-1].start, max(merged[-1].end, span.end))
+        else:
+            merged.append(span)
+    return tuple(merged)
+
+
+@dataclass(frozen=True)
+class TrackedText:
+    """Text in which every character remembers the span of the original text it came from.
+
+    Normalisation changes lengths (NFKC expansion, dropped invisible characters,
+    appended decoded payloads). Tracking origins lets a match found in the
+    normalised text be reported, highlighted and removed in the original text.
+    """
+
+    text: str
+    origins: tuple[Span, ...]
+
+    def __post_init__(self) -> None:
+        if len(self.text) != len(self.origins):
+            raise InvalidValueError(
+                f"TrackedText needs one origin per character ({len(self.text)} chars, "
+                f"{len(self.origins)} origins)"
+            )
+
+    @classmethod
+    def from_original(cls, text: str) -> TrackedText:
+        return cls(text, tuple(Span(index, index + 1) for index in range(len(text))))
+
+    def origin_of(self, span: Span) -> Span:
+        """The smallest original span covering every character of a non-empty ``span``."""
+        origins = self.origins[span.start : span.end]
+        return Span(min(o.start for o in origins), max(o.end for o in origins))
+
 
 @dataclass(frozen=True)
 class ScanContent:
-    """The text a detector analyses: the original and its normalised copy."""
+    """What a detector analyses: the original text and its tracked, normalised copy."""
 
     original: str
-    normalized: str
+    tracked: TrackedText
+
+    @classmethod
+    def unnormalized(cls, text: str) -> ScanContent:
+        return cls(original=text, tracked=TrackedText.from_original(text))
+
+    @property
+    def normalized(self) -> str:
+        return self.tracked.text
+
+    def original_span(self, normalized_span: Span) -> Span:
+        """Translates a span of the normalised text into the span of the original it came from."""
+        if normalized_span.start >= min(normalized_span.end, len(self.tracked.origins)):
+            position = self._original_position(normalized_span.start)
+            return Span(position, position)
+        return self.tracked.origin_of(normalized_span)
+
+    def _original_position(self, normalized_index: int) -> int:
+        if normalized_index < len(self.tracked.origins):
+            return self.tracked.origins[normalized_index].start
+        return len(self.original)
 
 
 @dataclass(frozen=True)
 class DetectorFinding:
-    """The result of one detector analysing one text."""
+    """The result of one detector analysing one text.
+
+    ``spans`` always index into the *original* text. ``latency_ms`` is filled in
+    by the pipeline, not by the detector.
+    """
 
     detector_name: str
     score: RiskScore
     reason: str
     spans: tuple[Span, ...] = field(default=())
+    latency_ms: float = 0.0
 
     @classmethod
     def clean(cls, detector_name: str) -> DetectorFinding:
         return cls(detector_name=detector_name, score=RiskScore.safe(), reason="No match")
+
+    def with_latency(self, latency_ms: float) -> DetectorFinding:
+        return replace(self, latency_ms=latency_ms)
+
+
+@dataclass(frozen=True)
+class DetectorFailure:
+    """A detector that raised an error during a scan; the scan continued without it."""
+
+    detector_name: str
+    reason: str
+    latency_ms: float
 
 
 @dataclass(frozen=True)
@@ -101,3 +182,30 @@ class ScanRequest:
     def __post_init__(self) -> None:
         if not self.text.strip():
             raise InvalidValueError("ScanRequest text must not be empty")
+
+
+@dataclass(frozen=True)
+class ScanResult:
+    """The outcome of scanning one text: the verdict and the evidence behind it.
+
+    ``sanitized_text`` is present only when the verdict is ``SANITIZE``.
+    """
+
+    request: ScanRequest
+    normalized_text: str
+    score: RiskScore
+    verdict: Verdict
+    policy_profile: str
+    findings: tuple[DetectorFinding, ...]
+    failures: tuple[DetectorFailure, ...]
+    tiers_run: tuple[Tier, ...]
+    total_latency_ms: float
+    sanitized_text: str | None = None
+
+    @property
+    def is_blocked(self) -> bool:
+        return self.verdict is Verdict.BLOCK
+
+    @property
+    def matched_spans(self) -> tuple[Span, ...]:
+        return merge_spans(span for finding in self.findings for span in finding.spans)

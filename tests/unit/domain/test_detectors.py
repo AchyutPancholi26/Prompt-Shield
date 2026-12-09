@@ -1,7 +1,13 @@
 import pytest
 
 from promptshield.domain.detectors import Detector
-from promptshield.domain.models import DetectorFinding, RiskScore, ScanContent, Tier
+from promptshield.domain.models import (
+    DetectorFinding,
+    RiskScore,
+    ScanContent,
+    Tier,
+    TrackedText,
+)
 
 
 class KeywordDetector(Detector):
@@ -27,7 +33,7 @@ def test_detector_cannot_be_instantiated_without_implementation() -> None:
 
 
 def test_concrete_detector_reports_match_on_normalized_text() -> None:
-    content = ScanContent(original="IGNORE", normalized="ignore")
+    content = ScanContent(original="IGNORE", tracked=TrackedText.from_original("ignore"))
 
     finding = KeywordDetector().detect(content)
 
@@ -35,7 +41,7 @@ def test_concrete_detector_reports_match_on_normalized_text() -> None:
 
 
 def test_concrete_detector_reports_clean_finding_when_nothing_matches() -> None:
-    finding = KeywordDetector().detect(ScanContent(original="hi", normalized="hi"))
+    finding = KeywordDetector().detect(ScanContent.unnormalized("hi"))
 
     assert finding == DetectorFinding.clean("keyword")
 
