@@ -2,8 +2,17 @@
 
 from promptshield.domain.detectors import Detector
 from promptshield.domain.errors import DetectorError
-from promptshield.domain.models import DetectorFinding, RiskScore, ScanContent, Span, Tier
-from promptshield.domain.ports import TextNormalizer
+from promptshield.domain.models import (
+    DetectorFinding,
+    RiskScore,
+    ScanContent,
+    ScanQuery,
+    ScanRecord,
+    ScanResult,
+    Span,
+    Tier,
+)
+from promptshield.domain.ports import MessageRepository, ScanRepository, TextNormalizer
 
 
 class PassThroughNormalizer(TextNormalizer):
@@ -74,3 +83,28 @@ class FailingDetector(Detector):
 
     def detect(self, content: ScanContent) -> DetectorFinding:
         raise DetectorError(self.name, "model not available")
+
+
+class InMemoryScanRepository(ScanRepository):
+    """Keeps added results in a list; ``recent`` is not needed by unit tests."""
+
+    def __init__(self) -> None:
+        self.results: list[ScanResult] = []
+
+    def add(self, result: ScanResult) -> int:
+        self.results.append(result)
+        return len(self.results)
+
+    def recent(self, query: ScanQuery) -> list[ScanRecord]:
+        raise NotImplementedError
+
+
+class InMemoryMessageRepository(MessageRepository):
+    def __init__(self) -> None:
+        self._messages: dict[str, list[str]] = {}
+
+    def add_user_message(self, session_id: str, content: str) -> None:
+        self._messages.setdefault(session_id, []).append(content)
+
+    def recent_user_messages(self, session_id: str, limit: int) -> list[str]:
+        return self._messages.get(session_id, [])[-limit:]

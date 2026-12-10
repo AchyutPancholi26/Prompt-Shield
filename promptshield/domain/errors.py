@@ -45,3 +45,11 @@ class DetectorError(PromptShieldError):
 
 class ProviderUnavailableError(PromptShieldError):
     """An external provider (LLM, embeddings, classifier) cannot be reached or loaded."""
+
+
+class StorageError(PromptShieldError):
+    """The database could not be read or written."""
+
+
+class DatasetFormatError(PromptShieldError):
+    """A dataset file (e.g. JSONL attack samples) is missing or has an invalid line."""

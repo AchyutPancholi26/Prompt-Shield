@@ -4,6 +4,7 @@ import io
 import sys
 from collections.abc import Iterator
 from contextlib import contextmanager
+from pathlib import Path
 from typing import Annotated
 
 import typer
@@ -11,9 +12,15 @@ from rich.console import Console
 
 from promptshield.container import Container
 from promptshield.domain.errors import PromptShieldError
+from promptshield.domain.models import SampleSource, ScanQuery, Verdict
+from promptshield.interfaces.cli.log_report import LogReport
 from promptshield.interfaces.cli.scan_report import ScanReport
 
 app = typer.Typer(help="PromptShield: a prompt injection firewall for LLM applications.")
+db_app = typer.Typer(help="Manage the database schema.")
+attacks_app = typer.Typer(help="Manage the attack sample library.")
+app.add_typer(db_app, name="db")
+app.add_typer(attacks_app, name="attacks")
 console = Console()
 error_console = Console(stderr=True)
 
@@ -32,10 +39,44 @@ def scan(
     text: Annotated[str, typer.Argument(help="The user input to scan.")],
     session_id: Annotated[str | None, typer.Option(help="Conversation session id.")] = None,
 ) -> None:
-    """Scan user input and print the verdict, score and findings."""
+    """Scan user input, log it, and print the verdict, score and findings."""
     with _reported_errors():
         result = Container.from_environment().input_guard.scan(text, session_id)
     ScanReport(console).render(result)
+
+
+@app.command()
+def logs(
+    limit: Annotated[int, typer.Option(min=1, help="How many scans to show.")] = 20,
+    verdict: Annotated[Verdict | None, typer.Option(help="Show only this verdict.")] = None,
+) -> None:
+    """List the most recent scans from the audit log."""
+    with _reported_errors():
+        records = Container.from_environment().scan_repository.recent(ScanQuery(limit, verdict))
+    LogReport(console).render(records)
+
+
+@db_app.command("upgrade")
+def upgrade_database() -> None:
+    """Create or migrate the database schema to the latest version."""
+    with _reported_errors():
+        Container.from_environment().migrator.upgrade()
+    console.print("Database is up to date.")
+
+
+@attacks_app.command("import")
+def import_attacks(
+    path: Annotated[Path, typer.Argument(help="JSON Lines file with text and category.")],
+    source: Annotated[SampleSource, typer.Option(help="Origin recorded for the samples.")] = (
+        SampleSource.IMPORTED
+    ),
+) -> None:
+    """Add attack samples from a JSONL file; samples already in the library are skipped."""
+    with _reported_errors():
+        container = Container.from_environment()
+        samples = container.attack_reader.read(path, source)
+        added = container.attack_sample_repository.add_new(samples)
+    console.print(f"Imported {added} new attack samples ({len(samples) - added} already present).")
 
 
 @contextmanager

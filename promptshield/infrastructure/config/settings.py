@@ -2,6 +2,7 @@
 
 from pathlib import Path
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -19,3 +20,5 @@ class Settings(BaseSettings):
     policy_path: Path = Path("policies/default.yaml")
     policy_profile: str = "default"
     rules_path: Path = Path("policies/rules.yaml")
+    database_url: str = "sqlite:///promptshield.db"
+    multi_turn_window: int = Field(default=3, ge=1)
