@@ -13,6 +13,8 @@ dependencies = [
     "pydantic-settings>=2.3",
     "PyYAML>=6.0",
     "typer>=0.12",
+    "SQLAlchemy>=2.0",
+    "alembic>=1.13",
 ]
 
 [project.optional-dependencies]
@@ -29,6 +31,9 @@ promptshield = "promptshield.interfaces.cli.app:app"
 
 [tool.setuptools.packages.find]
 include = ["promptshield*"]
+
+[tool.setuptools.package-data]
+"promptshield.infrastructure.db.migrations" = ["script.py.mako"]
 
 [tool.ruff]
 line-length = 100

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from dataclasses import dataclass, field, replace
+from datetime import datetime
 from enum import Enum, IntEnum
 
 from promptshield.domain.errors import InvalidValueError
@@ -209,3 +210,54 @@ class ScanResult:
     @property
     def matched_spans(self) -> tuple[Span, ...]:
         return merge_spans(span for finding in self.findings for span in finding.spans)
+
+
+class SampleSource(Enum):
+    """Where a known attack sample came from."""
+
+    SEED = "seed"
+    RED_TEAM = "red_team"
+    IMPORTED = "imported"
+
+
+@dataclass(frozen=True)
+class AttackSample:
+    """A known prompt injection text, kept in the attack library."""
+
+    text: str
+    category: str
+    source: SampleSource
+
+    def __post_init__(self) -> None:
+        if not self.text.strip():
+            raise InvalidValueError("AttackSample text must not be empty")
+
+
+@dataclass(frozen=True)
+class ScanRecord:
+    """A scan as stored in the audit log: what was scanned, the verdict and the findings."""
+
+    scan_id: int
+    created_at: datetime
+    session_id: str | None
+    direction: Direction
+    original_text: str
+    normalized_text: str
+    score: RiskScore
+    verdict: Verdict
+    policy_profile: str
+    tiers_run: tuple[Tier, ...]
+    total_latency_ms: float
+    findings: tuple[DetectorFinding, ...]
+
+
+@dataclass(frozen=True)
+class ScanQuery:
+    """Which stored scans to list: newest first, optionally filtered by verdict."""
+
+    limit: int = 20
+    verdict: Verdict | None = None
+
+    def __post_init__(self) -> None:
+        if self.limit < 1:
+            raise InvalidValueError(f"ScanQuery limit must be >= 1, got {self.limit}")

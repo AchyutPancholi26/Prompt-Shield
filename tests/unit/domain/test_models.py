@@ -2,10 +2,13 @@ import pytest
 
 from promptshield.domain.errors import InvalidValueError
 from promptshield.domain.models import (
+    AttackSample,
     DetectorFinding,
     Direction,
     RiskScore,
+    SampleSource,
     ScanContent,
+    ScanQuery,
     ScanRequest,
     ScanResult,
     Span,
@@ -177,3 +180,15 @@ class TestScanResult:
         )
 
         assert self._result(Verdict.SANITIZE, findings).matched_spans == (Span(0, 6), Span(8, 9))
+
+
+class TestAttackSample:
+    def test_rejects_blank_text(self) -> None:
+        with pytest.raises(InvalidValueError):
+            AttackSample(text="  ", category="override", source=SampleSource.SEED)
+
+
+class TestScanQuery:
+    def test_rejects_limit_below_one(self) -> None:
+        with pytest.raises(InvalidValueError):
+            ScanQuery(limit=0)
