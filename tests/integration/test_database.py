@@ -11,6 +11,7 @@ from promptshield.domain.models import (
     AttackSample,
     DetectorFinding,
     Direction,
+    KnownAttack,
     RiskScore,
     SampleSource,
     ScanQuery,
@@ -105,6 +106,28 @@ def test_adds_only_attack_samples_not_stored_yet(database: Database) -> None:
     added = repository.add_new([first, second, second])
 
     assert added == 1
+
+
+def test_lists_samples_without_embedding_in_insertion_order(database: Database) -> None:
+    repository = SqlAttackSampleRepository(database)
+    repository.add_new(
+        [
+            AttackSample("first attack", "override", SampleSource.SEED),
+            AttackSample("second attack", "override", SampleSource.SEED),
+        ]
+    )
+
+    assert repository.texts_without_embedding() == ["first attack", "second attack"]
+
+
+def test_stored_embeddings_read_back_as_known_attacks(database: Database) -> None:
+    repository = SqlAttackSampleRepository(database)
+    repository.add_new([AttackSample("first attack", "override", SampleSource.SEED)])
+
+    repository.store_embeddings({"first attack": (0.5, -1.0, 0.25)})
+
+    assert repository.known_attacks() == [KnownAttack("first attack", (0.5, -1.0, 0.25))]
+    assert repository.texts_without_embedding() == []
 
 
 def test_unmigrated_database_raises_storage_error(tmp_path: Path) -> None:

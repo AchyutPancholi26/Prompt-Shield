@@ -1,40 +1,22 @@
-"""Use case: scan a user message before it reaches the model, and log the scan."""
+"""Use case: scan user messages and retrieved documents before they reach the model."""
 
 from __future__ import annotations
 
-from promptshield.application.conversation_analyzer import ConversationAnalyzer
-from promptshield.application.policy_enforcer import PolicyEnforcer
-from promptshield.application.stopwatch import Stopwatch
+from promptshield.application.guard import Guard
 from promptshield.domain.models import Direction, ScanRequest, ScanResult
-from promptshield.domain.ports import ScanRepository
 
 
 class InputGuard:
-    """Scans user input, decides whether to allow, sanitise or block it, and records the scan."""
+    """Scans user messages with the chat profile and documents with the stricter one."""
 
-    def __init__(
-        self, analyzer: ConversationAnalyzer, enforcer: PolicyEnforcer, scans: ScanRepository
-    ) -> None:
-        self._analyzer = analyzer
-        self._enforcer = enforcer
-        self._scans = scans
+    def __init__(self, messages: Guard, documents: Guard) -> None:
+        self._messages = messages
+        self._documents = documents
 
     def scan(self, text: str, session_id: str | None = None) -> ScanResult:
-        stopwatch = Stopwatch()
-        request = ScanRequest(text=text, direction=Direction.INPUT, session_id=session_id)
-        analysis = self._analyzer.analyze_turn(request.text, session_id)
-        decision = self._enforcer.decide(request.text, analysis)
-        result = ScanResult(
-            request=request,
-            normalized_text=analysis.normalized_text,
-            score=analysis.score,
-            verdict=decision.verdict,
-            policy_profile=self._enforcer.profile_name,
-            findings=analysis.findings,
-            failures=analysis.failures,
-            tiers_run=analysis.tiers_run,
-            total_latency_ms=stopwatch.elapsed_ms(),
-            sanitized_text=decision.sanitized_text,
-        )
-        self._scans.add(result)
-        return result
+        """Scan a user message; within a session, recent messages are also scanned together."""
+        return self._messages.scan(ScanRequest(text, Direction.INPUT, session_id=session_id))
+
+    def scan_document(self, text: str, source: str | None = None) -> ScanResult:
+        """Scan retrieved content (indirect injection), e.g. a RAG chunk from ``source``."""
+        return self._documents.scan(ScanRequest(text, Direction.DOCUMENT, source=source))

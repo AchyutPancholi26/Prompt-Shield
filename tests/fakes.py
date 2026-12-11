@@ -1,9 +1,13 @@
 """Test doubles shared by unit tests. No I/O, no network, fully deterministic."""
 
+from collections.abc import Sequence
+
 from promptshield.domain.detectors import Detector
-from promptshield.domain.errors import DetectorError
+from promptshield.domain.errors import DetectorError, ProviderUnavailableError
 from promptshield.domain.models import (
+    ChatPrompt,
     DetectorFinding,
+    Embedding,
     RiskScore,
     ScanContent,
     ScanQuery,
@@ -12,7 +16,13 @@ from promptshield.domain.models import (
     Span,
     Tier,
 )
-from promptshield.domain.ports import MessageRepository, ScanRepository, TextNormalizer
+from promptshield.domain.ports import (
+    EmbeddingProvider,
+    LLMProvider,
+    MessageRepository,
+    ScanRepository,
+    TextNormalizer,
+)
 
 
 class PassThroughNormalizer(TextNormalizer):
@@ -108,3 +118,40 @@ class InMemoryMessageRepository(MessageRepository):
 
     def recent_user_messages(self, session_id: str, limit: int) -> list[str]:
         return self._messages.get(session_id, [])[-limit:]
+
+
+class FakeLLMProvider(LLMProvider):
+    """Replies with scripted texts in order (repeating the last); records every prompt.
+
+    With no replies it behaves like an unreachable provider.
+    """
+
+    def __init__(self, replies: Sequence[str] = ()) -> None:
+        self._replies = list(replies)
+        self.prompts: list[ChatPrompt] = []
+
+    def complete(self, prompt: ChatPrompt) -> str:
+        self.prompts.append(prompt)
+        if not self._replies:
+            raise ProviderUnavailableError("fake LLM is offline")
+        return self._replies.pop(0) if len(self._replies) > 1 else self._replies[0]
+
+
+class FakeEmbeddingProvider(EmbeddingProvider):
+    """Looks embeddings up in a fixed table; unknown texts embed to ``default``."""
+
+    def __init__(self, table: dict[str, Embedding], default: Embedding = (0.0, 0.0, 1.0)) -> None:
+        self._table = table
+        self._default = default
+        self.calls = 0
+
+    def embed(self, texts: Sequence[str]) -> list[Embedding]:
+        self.calls += 1
+        return [self._table.get(text, self._default) for text in texts]
+
+
+class OfflineEmbeddingProvider(EmbeddingProvider):
+    """Simulates a model that cannot be loaded."""
+
+    def embed(self, texts: Sequence[str]) -> list[Embedding]:
+        raise ProviderUnavailableError("embedding model not installed")

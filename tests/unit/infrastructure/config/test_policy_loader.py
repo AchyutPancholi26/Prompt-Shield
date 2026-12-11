@@ -5,7 +5,7 @@ import pytest
 
 from promptshield.domain.errors import PolicyConfigError
 from promptshield.domain.models import RiskScore, Verdict
-from promptshield.domain.policy import OutputRules
+from promptshield.domain.policy import OutputRules, TierThresholds
 from promptshield.infrastructure.config.policy_loader import YamlPolicyLoader
 
 PolicyWriter = Callable[[str], Path]
@@ -69,7 +69,7 @@ def test_missing_output_section_defaults_to_empty_rules(write_policy: PolicyWrit
 def test_maps_tier_thresholds_to_domain(write_policy: PolicyWriter) -> None:
     policy = YamlPolicyLoader().load(write_policy(VALID_POLICY))
 
-    assert policy.tiers.is_decisive(RiskScore(0.1))
+    assert policy.tiers == TierThresholds(low=0.15, high=0.85)
 
 
 def test_reports_missing_file(tmp_path: Path) -> None:

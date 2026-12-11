@@ -5,15 +5,16 @@ from __future__ import annotations
 from collections.abc import Iterable
 from dataclasses import replace
 
+from promptshield.application.guard import RequestAnalyzer
 from promptshield.application.scan_pipeline import ScanAnalysis, ScanPipeline
-from promptshield.domain.models import DetectorFinding, Span
+from promptshield.domain.models import DetectorFinding, ScanRequest, Span
 from promptshield.domain.ports import MessageRepository
 
 MULTI_TURN_DETECTOR = "multi_turn"
 MESSAGE_SEPARATOR = " "
 
 
-class ConversationAnalyzer:
+class ConversationAnalyzer(RequestAnalyzer):
     """Analyses a user message alone and, within a session, joined with the previous ones.
 
     When the message completes an attack begun earlier, it counts as risky as the
@@ -30,13 +31,17 @@ class ConversationAnalyzer:
         self._messages = messages
         self._window_size = window_size
 
-    def analyze_turn(self, text: str, session_id: str | None) -> ScanAnalysis:
-        """Records ``text`` as the session's latest user message, then analyses it in context."""
-        analysis = self._pipeline.analyze(text)
-        if session_id is None:
+    def analyze(self, request: ScanRequest) -> ScanAnalysis:
+        """Records the text as the session's latest user message, then analyses it in context.
+
+        Runs the pipeline up to three times per message: alone, joined with the
+        earlier messages, and (only when the window is riskier) the earlier ones alone.
+        """
+        analysis = self._pipeline.analyze(request.text)
+        if request.session_id is None:
             return analysis
-        self._messages.add_user_message(session_id, text)
-        window = self._messages.recent_user_messages(session_id, self._window_size)
+        self._messages.add_user_message(request.session_id, request.text)
+        window = self._messages.recent_user_messages(request.session_id, self._window_size)
         if len(window) < 2:
             return analysis
         return self._with_window(analysis, window)

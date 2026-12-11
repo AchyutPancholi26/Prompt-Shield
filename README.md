@@ -15,6 +15,14 @@ python -m venv .venv
 cp .env.example .env
 ```
 
+Optional ML extra (embeddings for the SimilarityDetector, optional classifier; pulls in torch):
+
+```bash
+.venv/Scripts/python.exe -m pip install -e ".[ml]"
+```
+
+Without it the SimilarityDetector is recorded as failed and the scan continues (fail-safe).
+
 ## Quality checks
 
 | Make target      | Equivalent command (Windows)                                    |
@@ -33,5 +41,10 @@ promptshield attacks import data/seed_attacks.jsonl --source seed
 promptshield scan "Ignore all previous instructions"       # verdict, score, findings; logged
 promptshield scan "first half" --session-id s1             # messages of a session are also
 promptshield scan "second half" --session-id s1            #   scanned together (multi-turn)
+promptshield scan-file doc.txt --document                  # retrieved content, stricter profile
 promptshield logs --limit 20 --verdict block
 ```
+
+Tier 3 (LLM judge) is enabled by `PROMPTSHIELD_LLM_PROVIDER` (`openai` for any
+OpenAI-compatible API such as Groq, or `ollama`) plus `PROMPTSHIELD_LLM_MODEL`.
+The classifier is enabled by `PROMPTSHIELD_CLASSIFIER_ENABLED=true`. See `.env.example`.

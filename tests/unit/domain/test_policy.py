@@ -1,7 +1,7 @@
 import pytest
 
 from promptshield.domain.errors import PolicyConfigError, UnknownPolicyProfileError
-from promptshield.domain.models import RiskScore, Verdict
+from promptshield.domain.models import RiskScore, Tier, Verdict
 from promptshield.domain.policy import (
     OutputRules,
     Policy,
@@ -60,13 +60,20 @@ class TestOutputRules:
 class TestTierThresholds:
     tiers = TierThresholds(low=0.15, high=0.85)
 
-    @pytest.mark.parametrize("value", [0.1, 0.9])
-    def test_score_outside_band_is_decisive(self, value: float) -> None:
-        assert self.tiers.is_decisive(RiskScore(value))
+    @pytest.mark.parametrize("tier", list(Tier))
+    def test_clearly_malicious_score_is_decisive_after_any_tier(self, tier: Tier) -> None:
+        assert self.tiers.is_decisive_after(tier, RiskScore(0.9))
+
+    def test_clearly_safe_score_is_not_decisive_after_rule_tier(self) -> None:
+        assert not self.tiers.is_decisive_after(Tier.FAST, RiskScore(0.1))
+
+    @pytest.mark.parametrize("tier", [Tier.STANDARD, Tier.EXPENSIVE])
+    def test_clearly_safe_score_is_decisive_from_standard_tier_on(self, tier: Tier) -> None:
+        assert self.tiers.is_decisive_after(tier, RiskScore(0.1))
 
     @pytest.mark.parametrize("value", [0.15, 0.5, 0.85])
     def test_score_inside_band_is_not_decisive(self, value: float) -> None:
-        assert not self.tiers.is_decisive(RiskScore(value))
+        assert not self.tiers.is_decisive_after(Tier.EXPENSIVE, RiskScore(value))
 
     def test_rejects_low_threshold_above_high_threshold(self) -> None:
         with pytest.raises(PolicyConfigError, match="low_threshold"):

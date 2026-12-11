@@ -16,12 +16,32 @@ def _pipeline(detectors: Sequence[Detector]) -> ScanPipeline:
     )
 
 
-def test_stops_after_first_tier_when_score_is_clearly_safe() -> None:
+def test_runs_standard_tier_even_when_rules_find_nothing() -> None:
+    standard = StubDetector("similarity", Tier.STANDARD, 0.0)
+
+    analysis = _pipeline([StubDetector("rules", Tier.FAST, 0.0), standard]).analyze("hello")
+
+    assert analysis.tiers_run == (Tier.FAST, Tier.STANDARD)
+    assert standard.calls == 1
+
+
+def test_skips_expensive_tier_when_standard_tier_finds_input_clearly_safe() -> None:
     expensive = StubDetector("judge", Tier.EXPENSIVE, 0.9)
+    detectors = [StubDetector("rules", Tier.FAST, 0.0), StubDetector("sim", Tier.STANDARD, 0.0)]
 
-    analysis = _pipeline([StubDetector("rules", Tier.FAST, 0.0), expensive]).analyze("hello")
+    analysis = _pipeline([*detectors, expensive]).analyze("hello")
 
-    assert analysis.tiers_run == (Tier.FAST,)
+    assert analysis.tiers_run == (Tier.FAST, Tier.STANDARD)
+    assert expensive.calls == 0
+
+
+def test_skips_expensive_tier_when_every_standard_detector_fails() -> None:
+    expensive = StubDetector("judge", Tier.EXPENSIVE, 0.9)
+    detectors = [StubDetector("rules", Tier.FAST, 0.0), FailingDetector(Tier.STANDARD)]
+
+    analysis = _pipeline([*detectors, expensive]).analyze("hello")
+
+    assert analysis.tiers_run == (Tier.FAST, Tier.STANDARD)
     assert expensive.calls == 0
 
 

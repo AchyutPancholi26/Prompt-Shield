@@ -7,7 +7,9 @@ from dataclasses import dataclass, field
 from typing import NamedTuple
 
 from promptshield.domain.errors import PolicyConfigError, UnknownPolicyProfileError
-from promptshield.domain.models import RiskScore, Verdict
+from promptshield.domain.models import RiskScore, Tier, Verdict
+
+SAFE_STOP_MINIMUM_TIER = Tier.STANDARD
 
 
 @dataclass(frozen=True)
@@ -61,7 +63,13 @@ class OutputRules:
 
 @dataclass(frozen=True)
 class TierThresholds:
-    """Scores outside ``[low, high]`` are decisive enough to skip the more expensive tiers."""
+    """Decides when a score is decisive enough to skip the more expensive tiers.
+
+    A score above ``high`` is decisive after any tier. A score below ``low`` is
+    decisive only once a tier of at least ``SAFE_STOP_MINIMUM_TIER`` has run:
+    the rule-based tier 1 cannot vouch for safety, because paraphrased attacks
+    match no rule and only the semantic tier-2 detectors would catch them.
+    """
 
     low: float
     high: float
@@ -72,8 +80,10 @@ class TierThresholds:
             upper=_Bound("high_threshold", self.high),
         )
 
-    def is_decisive(self, score: RiskScore) -> bool:
-        return score.is_below(self.low) or score.is_above(self.high)
+    def is_decisive_after(self, tier: Tier, score: RiskScore) -> bool:
+        if score.is_above(self.high):
+            return True
+        return tier >= SAFE_STOP_MINIMUM_TIER and score.is_below(self.low)
 
 
 @dataclass(frozen=True)
