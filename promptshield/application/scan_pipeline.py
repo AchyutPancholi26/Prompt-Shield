@@ -50,8 +50,8 @@ class DetectorTiers:
     def cheapest_first(self) -> list[tuple[Tier, Sequence[Detector]]]:
         return sorted(self._groups.items())
 
-    def is_decisive(self, score: RiskScore) -> bool:
-        return self._thresholds.is_decisive(score)
+    def is_decisive_after(self, tier: Tier, score: RiskScore) -> bool:
+        return self._thresholds.is_decisive_after(tier, score)
 
 
 class ScanPipeline:
@@ -73,7 +73,7 @@ class ScanPipeline:
         progress = _ScanProgress()
         for tier, detectors in self._tiers.cheapest_first():
             progress.record_tier(tier, [_run_detector(detector, content) for detector in detectors])
-            if self._tiers.is_decisive(self._aggregator.aggregate(progress.findings)):
+            if self._tiers.is_decisive_after(tier, self._aggregator.aggregate(progress.findings)):
                 break
         return progress.to_analysis(content, self._aggregator.aggregate(progress.findings))
 

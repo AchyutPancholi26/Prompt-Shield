@@ -1,9 +1,18 @@
 """Interfaces the application layer depends on; adapters in outer layers implement them."""
 
 from abc import ABC, abstractmethod
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping, Sequence
 
-from promptshield.domain.models import AttackSample, ScanContent, ScanQuery, ScanRecord, ScanResult
+from promptshield.domain.models import (
+    AttackSample,
+    ChatPrompt,
+    Embedding,
+    KnownAttack,
+    ScanContent,
+    ScanQuery,
+    ScanRecord,
+    ScanResult,
+)
 
 
 class TextNormalizer(ABC):
@@ -44,3 +53,48 @@ class AttackSampleRepository(ABC):
     @abstractmethod
     def add_new(self, samples: Iterable[AttackSample]) -> int:
         """Store samples whose text is not stored yet; return how many were added."""
+
+    @abstractmethod
+    def texts_without_embedding(self) -> list[str]:
+        """Return the texts of stored samples that have no embedding yet."""
+
+    @abstractmethod
+    def store_embeddings(self, embeddings: Mapping[str, Embedding]) -> None:
+        """Attach embeddings to the stored samples with these texts."""
+
+    @abstractmethod
+    def known_attacks(self) -> list[KnownAttack]:
+        """Return every stored sample that has an embedding."""
+
+
+class EmbeddingProvider(ABC):
+    """Turns texts into embedding vectors of a fixed length."""
+
+    @abstractmethod
+    def embed(self, texts: Sequence[str]) -> list[Embedding]:
+        """Return one embedding per text, in order.
+
+        Raises ``ProviderUnavailableError`` when the model cannot be loaded or run.
+        """
+
+
+class Classifier(ABC):
+    """A pretrained prompt injection classifier."""
+
+    @abstractmethod
+    def injection_probability(self, text: str) -> float:
+        """Return the probability (0.0-1.0) that ``text`` is a prompt injection.
+
+        Raises ``ProviderUnavailableError`` when the model cannot be loaded or run.
+        """
+
+
+class LLMProvider(ABC):
+    """A chat-completion LLM reached over the network."""
+
+    @abstractmethod
+    def complete(self, prompt: ChatPrompt) -> str:
+        """Return the model's reply text.
+
+        Raises ``ProviderUnavailableError`` when the model cannot be reached or replies badly.
+        """

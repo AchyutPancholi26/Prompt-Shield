@@ -8,6 +8,7 @@ import pytest
 import promptshield
 
 PACKAGE_DIR = Path(promptshield.__file__).parent
+ML_LIBRARIES = ("numpy", "torch", "transformers", "sentence_transformers")
 FRAMEWORKS = ("pydantic", "pydantic_settings", "sqlalchemy", "yaml", "fastapi", "httpx", "typer")
 OUTER_LAYERS = (
     "promptshield.application",
@@ -19,15 +20,21 @@ OUTER_LAYERS = (
 )
 
 FORBIDDEN_IMPORTS_BY_LAYER = {
-    "domain": OUTER_LAYERS + FRAMEWORKS,
     "application": tuple(layer for layer in OUTER_LAYERS if layer != "promptshield.application")
-    + FRAMEWORKS,
+    + FRAMEWORKS
+    + ML_LIBRARIES,
+    "domain": OUTER_LAYERS + FRAMEWORKS + ML_LIBRARIES,
     "detectors": (
         "promptshield.application",
         "promptshield.infrastructure",
         "promptshield.interfaces",
         "promptshield.container",
         "promptshield.sdk",
+        *FRAMEWORKS,
+        # numpy is allowed for vector maths; models are reached only through ports.
+        "torch",
+        "transformers",
+        "sentence_transformers",
     ),
 }
 

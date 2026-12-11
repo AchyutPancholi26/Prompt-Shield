@@ -212,6 +212,26 @@ class ScanResult:
         return merge_spans(span for finding in self.findings for span in finding.spans)
 
 
+Embedding = tuple[float, ...]
+"""A text embedding vector. Plain floats keep the domain free of numerical libraries."""
+
+
+@dataclass(frozen=True)
+class KnownAttack:
+    """An attack sample from the library together with its embedding."""
+
+    text: str
+    embedding: Embedding
+
+
+@dataclass(frozen=True)
+class ChatPrompt:
+    """A two-message prompt for an LLM: trusted instructions and the content to work on."""
+
+    system: str
+    user: str
+
+
 class SampleSource(Enum):
     """Where a known attack sample came from."""
 

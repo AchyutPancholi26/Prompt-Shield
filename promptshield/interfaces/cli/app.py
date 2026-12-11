@@ -45,6 +45,22 @@ def scan(
     ScanReport(console).render(result)
 
 
+@app.command("scan-file")
+def scan_file(
+    path: Annotated[Path, typer.Argument(help="UTF-8 text file to scan.")],
+    *,
+    document: Annotated[
+        bool, typer.Option("--document", help="Scan as a retrieved document (stricter profile).")
+    ] = False,
+) -> None:
+    """Scan the contents of a file as user input, or with --document as retrieved content."""
+    text = _read_text(path)
+    with _reported_errors():
+        guard = Container.from_environment().input_guard
+        result = guard.scan_document(text, source=str(path)) if document else guard.scan(text)
+    ScanReport(console).render(result)
+
+
 @app.command()
 def logs(
     limit: Annotated[int, typer.Option(min=1, help="How many scans to show.")] = 20,
@@ -74,13 +90,28 @@ def import_attacks(
     """Add attack samples from a JSONL file; samples already in the library are skipped."""
     with _reported_errors():
         container = Container.from_environment()
-        samples = container.attack_reader.read(path, source)
-        added = container.attack_sample_repository.add_new(samples)
-    console.print(f"Imported {added} new attack samples ({len(samples) - added} already present).")
+        report = container.attack_library.import_samples(container.attack_reader.read(path, source))
+    console.print(
+        f"Imported {report.added} new attack samples ({report.already_present} already present)."
+    )
+    console.print(f"Embedded {report.embedded} samples.")
+    if report.embeddings_pending:
+        console.print(
+            f"{report.embeddings_pending} samples still need embeddings: install the ml extra "
+            '(pip install -e ".[ml]") and run the import again.'
+        )
+
+
+def _read_text(path: Path) -> str:
+    try:
+        return path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as error:
+        raise typer.BadParameter(f"Cannot read {path}: {error}") from error
 
 
 @contextmanager
 def _reported_errors() -> Iterator[None]:
+
     try:
         yield
     except PromptShieldError as error:

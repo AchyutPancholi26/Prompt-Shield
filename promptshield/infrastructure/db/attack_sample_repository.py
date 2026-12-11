@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 
+import numpy as np
 from sqlalchemy import select
 
-from promptshield.domain.models import AttackSample
+from promptshield.domain.models import AttackSample, Embedding, KnownAttack
 from promptshield.domain.ports import AttackSampleRepository
 from promptshield.infrastructure.db.database import Database
 from promptshield.infrastructure.db.tables import AttackSampleRow
@@ -29,6 +30,40 @@ class SqlAttackSampleRepository(AttackSampleRepository):
             session.add_all(new_rows)
         return len(new_rows)
 
+    def texts_without_embedding(self) -> list[str]:
+        statement = (
+            select(AttackSampleRow.text)
+            .where(AttackSampleRow.embedding.is_(None))
+            .order_by(AttackSampleRow.id)
+        )
+        with self._database.session() as session:
+            return list(session.scalars(statement))
+
+    def store_embeddings(self, embeddings: Mapping[str, Embedding]) -> None:
+        statement = select(AttackSampleRow).where(AttackSampleRow.text.in_(embeddings))
+        with self._database.session() as session:
+            for row in session.scalars(statement):
+                row.embedding = _to_blob(embeddings[row.text])
+
+    def known_attacks(self) -> list[KnownAttack]:
+        statement = (
+            select(AttackSampleRow.text, AttackSampleRow.embedding)
+            .where(AttackSampleRow.embedding.is_not(None))
+            .order_by(AttackSampleRow.id)
+        )
+        with self._database.session() as session:
+            rows = session.execute(statement).all()
+        return [KnownAttack(text, _from_blob(blob)) for text, blob in rows if blob is not None]
+
+
+def _to_blob(embedding: Embedding) -> bytes:
+    return np.asarray(embedding, dtype=np.float32).tobytes()
+
+
+def _from_blob(blob: bytes) -> Embedding:
+    return tuple(np.frombuffer(blob, dtype=np.float32).tolist())
+
 
 def _row(sample: AttackSample) -> AttackSampleRow:
+
     return AttackSampleRow(text=sample.text, category=sample.category, source=sample.source.value)
