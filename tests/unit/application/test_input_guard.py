@@ -3,7 +3,7 @@ import pytest
 from promptshield.application.conversation_analyzer import ConversationAnalyzer
 from promptshield.application.guard import Guard, SingleTextAnalyzer
 from promptshield.application.input_guard import InputGuard
-from promptshield.application.policy_enforcer import PolicyEnforcer
+from promptshield.application.policy_enforcer import InputPolicyEnforcer
 from promptshield.application.sanitizer import (
     DOCUMENT_START,
     REDACTION_MARKER,
@@ -39,12 +39,12 @@ def _guard(keyword_score: float, scans: InMemoryScanRepository | None = None) ->
     return InputGuard(
         messages=Guard(
             ConversationAnalyzer(pipeline, InMemoryMessageRepository(), window_size=3),
-            PolicyEnforcer(PolicyEngine(CHAT), redactor),
+            InputPolicyEnforcer(PolicyEngine(CHAT), redactor),
             scans,
         ),
         documents=Guard(
             SingleTextAnalyzer(pipeline),
-            PolicyEnforcer(PolicyEngine(DOCUMENTS), DocumentSanitizer(redactor)),
+            InputPolicyEnforcer(PolicyEngine(DOCUMENTS), DocumentSanitizer(redactor)),
             scans,
         ),
     )

@@ -116,3 +116,15 @@ class TestPolicyEngine:
 
     def test_allows_input_when_score_is_below_allow_threshold(self) -> None:
         assert self.engine.decide_input(RiskScore(0.1)) is Verdict.ALLOW
+
+
+class TestPolicyEngineOutput:
+    rules = OutputRules(block_on=frozenset({"canary_leak"}), sanitize_on=frozenset({"pii"}))
+    engine = PolicyEngine(PolicyProfile("default", ScoreThresholds(0.35, 0.75), rules))
+
+    def test_decides_output_from_matched_detector_names(self) -> None:
+        assert self.engine.decide_output(["pii"]) is Verdict.SANITIZE
+
+    def test_knows_which_detectors_output_is_sanitized_on(self) -> None:
+        assert self.engine.sanitizes_output_of("pii")
+        assert not self.engine.sanitizes_output_of("canary_leak")

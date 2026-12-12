@@ -5,6 +5,7 @@ from collections.abc import Iterable, Mapping, Sequence
 
 from promptshield.domain.models import (
     AttackSample,
+    CanaryToken,
     ChatPrompt,
     Embedding,
     KnownAttack,
@@ -98,3 +99,27 @@ class LLMProvider(ABC):
 
         Raises ``ProviderUnavailableError`` when the model cannot be reached or replies badly.
         """
+
+
+class CanaryRepository(ABC):
+    """Canary tokens issued per conversation session."""
+
+    @abstractmethod
+    def add(self, session_id: str, token: CanaryToken) -> None:
+        """Store ``token`` as the canary of ``session_id``."""
+
+    @abstractmethod
+    def token_for(self, session_id: str) -> CanaryToken | None:
+        """Return the session's canary, or ``None`` if none was issued yet."""
+
+    @abstractmethod
+    def known(self, candidates: Iterable[str]) -> set[str]:
+        """Return those candidate strings that are issued canary tokens."""
+
+
+class SystemPromptSource(ABC):
+    """The system prompt the protected app registered, to detect it leaking into output."""
+
+    @abstractmethod
+    def system_prompt(self) -> str | None:
+        """Return the registered system prompt, or ``None`` if none is registered."""
