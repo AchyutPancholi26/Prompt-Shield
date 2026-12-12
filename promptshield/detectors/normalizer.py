@@ -228,3 +228,11 @@ def _map_characters(text: TrackedText, transform: Callable[[str], str]) -> Track
 
 def _drop_format_character(character: str) -> str:
     return "" if unicodedata.category(character) == "Cf" else character
+
+
+class IdentityNormalizer(TextNormalizer):
+    """Leaves text as it is, for model output: mapping leetspeak or homoglyphs there would
+    corrupt the e-mail addresses, keys and canary tokens the output detectors look for."""
+
+    def normalize(self, text: str) -> ScanContent:
+        return ScanContent.unnormalized(text)

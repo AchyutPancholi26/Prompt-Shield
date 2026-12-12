@@ -3,6 +3,7 @@ import pytest
 from promptshield.domain.errors import InvalidValueError
 from promptshield.domain.models import (
     AttackSample,
+    CanaryToken,
     DetectorFinding,
     Direction,
     RiskScore,
@@ -192,3 +193,15 @@ class TestScanQuery:
     def test_rejects_limit_below_one(self) -> None:
         with pytest.raises(InvalidValueError):
             ScanQuery(limit=0)
+
+
+class TestCanaryToken:
+    def test_generated_tokens_match_the_pattern_and_differ(self) -> None:
+        first, second = CanaryToken.generate(), CanaryToken.generate()
+
+        assert CanaryToken.PATTERN.fullmatch(first.value)
+        assert first != second
+
+    def test_rejects_value_in_wrong_format(self) -> None:
+        with pytest.raises(InvalidValueError):
+            CanaryToken("pscanary-XYZ")

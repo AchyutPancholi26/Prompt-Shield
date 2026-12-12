@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+import secrets
 from collections.abc import Iterable
 from dataclasses import dataclass, field, replace
 from datetime import datetime
@@ -230,6 +232,29 @@ class ChatPrompt:
 
     system: str
     user: str
+
+
+# A detector "matched" a model response when its score reaches this value; the
+# output policy then decides the verdict from the names of the matched detectors.
+OUTPUT_MATCH_SCORE = 0.5
+
+
+@dataclass(frozen=True)
+class CanaryToken:
+    """A random marker the app plants in its system prompt; seeing it in output proves a leak."""
+
+    PREFIX = "pscanary-"
+    PATTERN = re.compile(r"pscanary-[0-9a-f]{16}")
+
+    value: str
+
+    def __post_init__(self) -> None:
+        if not self.PATTERN.fullmatch(self.value):
+            raise InvalidValueError(f"Not a canary token: {self.value!r}")
+
+    @classmethod
+    def generate(cls) -> CanaryToken:
+        return cls(cls.PREFIX + secrets.token_hex(8))
 
 
 class SampleSource(Enum):

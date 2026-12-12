@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 
-from promptshield.application.policy_enforcer import PolicyEnforcer
+from promptshield.application.policy_enforcer import Enforcer
 from promptshield.application.scan_pipeline import ScanAnalysis, ScanPipeline
 from promptshield.application.stopwatch import Stopwatch
 from promptshield.domain.models import ScanRequest, ScanResult
@@ -33,7 +33,7 @@ class Guard:
     """Scans one request, decides its verdict with one policy profile, and records the scan."""
 
     def __init__(
-        self, analyzer: RequestAnalyzer, enforcer: PolicyEnforcer, scans: ScanRepository
+        self, analyzer: RequestAnalyzer, enforcer: Enforcer, scans: ScanRepository
     ) -> None:
         self._analyzer = analyzer
         self._enforcer = enforcer

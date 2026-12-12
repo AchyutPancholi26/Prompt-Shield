@@ -131,6 +131,12 @@ class PolicyEngine:
     def decide_input(self, score: RiskScore) -> Verdict:
         return self._profile.input_thresholds.verdict_for(score)
 
+    def decide_output(self, matched_detectors: Iterable[str]) -> Verdict:
+        return self._profile.output_rules.verdict_for(matched_detectors)
+
+    def sanitizes_output_of(self, detector_name: str) -> bool:
+        return detector_name in self._profile.output_rules.sanitize_on
+
 
 class _Bound(NamedTuple):
     name: str

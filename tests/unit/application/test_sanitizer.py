@@ -3,6 +3,7 @@ from promptshield.application.sanitizer import (
     DOCUMENT_START,
     REDACTION_MARKER,
     DocumentSanitizer,
+    MaskingSanitizer,
     RedactionSanitizer,
 )
 from promptshield.domain.models import Span
@@ -43,3 +44,19 @@ class TestDocumentSanitizer:
 
         assert sanitized.count(DOCUMENT_END) == 1
         assert sanitized.endswith(DOCUMENT_END)
+
+
+class TestMaskingSanitizer:
+    def test_masks_letters_and_digits_but_keeps_punctuation(self) -> None:
+        masked = MaskingSanitizer().sanitize("Mail jane@example.com now", [Span(5, 21)])
+
+        assert masked == "Mail ****@*******.*** now"
+
+    def test_keeps_the_shape_of_a_phone_number(self) -> None:
+        assert MaskingSanitizer().sanitize("+1 415-555-0100", [Span(0, 15)]) == "+* ***-***-****"
+
+    def test_merges_overlapping_spans(self) -> None:
+        assert MaskingSanitizer().sanitize("abcdef", [Span(0, 3), Span(2, 4)]) == "****ef"
+
+    def test_leaves_text_outside_spans_untouched(self) -> None:
+        assert MaskingSanitizer().sanitize("keep this", []) == "keep this"

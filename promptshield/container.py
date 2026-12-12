@@ -10,23 +10,42 @@ import logging
 from functools import cached_property
 
 from promptshield.application.attack_library import AttackLibrary
+from promptshield.application.canary_service import CanaryService
 from promptshield.application.conversation_analyzer import ConversationAnalyzer
 from promptshield.application.guard import Guard, RequestAnalyzer, SingleTextAnalyzer
 from promptshield.application.input_guard import InputGuard
-from promptshield.application.policy_enforcer import PolicyEnforcer
-from promptshield.application.sanitizer import DocumentSanitizer, RedactionSanitizer, Sanitizer
+from promptshield.application.output_guard import OutputGuard
+from promptshield.application.policy_enforcer import (
+    Enforcer,
+    InputPolicyEnforcer,
+    OutputPolicyEnforcer,
+)
+from promptshield.application.sanitizer import (
+    DocumentSanitizer,
+    MaskingSanitizer,
+    RedactionSanitizer,
+)
 from promptshield.application.scan_pipeline import DetectorTiers, ScanPipeline
 from promptshield.application.score_aggregator import ScoreAggregator
+from promptshield.application.system_prompt import RegisteredSystemPrompt
+from promptshield.detectors.canary_leak_detector import CanaryLeakDetector
 from promptshield.detectors.classifier_detector import ClassifierDetector
 from promptshield.detectors.llm_judge_detector import LLMJudgeDetector
-from promptshield.detectors.normalizer import Normalizer, default_normalization_steps
+from promptshield.detectors.normalizer import (
+    IdentityNormalizer,
+    Normalizer,
+    default_normalization_steps,
+)
+from promptshield.detectors.pii_detector import PIIDetector
+from promptshield.detectors.prompt_leak_detector import PromptLeakDetector
 from promptshield.detectors.rule_detector import RuleDetector
 from promptshield.detectors.similarity_detector import SimilarityDetector
 from promptshield.domain.detectors import Detector
 from promptshield.domain.errors import ConfigurationError
-from promptshield.domain.policy import Policy, PolicyEngine
+from promptshield.domain.policy import Policy, PolicyEngine, TierThresholds
 from promptshield.domain.ports import (
     AttackSampleRepository,
+    CanaryRepository,
     EmbeddingProvider,
     LLMProvider,
     ScanRepository,
@@ -39,6 +58,7 @@ from promptshield.infrastructure.config.rule_loader import YamlRuleLoader
 from promptshield.infrastructure.config.settings import Settings
 from promptshield.infrastructure.datasets.jsonl_attack_reader import JsonlAttackReader
 from promptshield.infrastructure.db.attack_sample_repository import SqlAttackSampleRepository
+from promptshield.infrastructure.db.canary_repository import SqlCanaryRepository
 from promptshield.infrastructure.db.database import Database
 from promptshield.infrastructure.db.message_repository import SqlMessageRepository
 from promptshield.infrastructure.db.migrator import DatabaseMigrator
@@ -53,6 +73,9 @@ from promptshield.infrastructure.llm.openai_compatible import OpenAICompatiblePr
 logger = logging.getLogger(__name__)
 
 DEFAULT_LLM_BASE_URLS = {"openai": "https://api.openai.com/v1", "ollama": "http://localhost:11434"}
+# Output verdicts depend on which detectors matched, not on a score, so output
+# scans never stop early: no score is below 0.0 or above 1.0.
+EVERY_TIER = TierThresholds(low=0.0, high=1.0)
 
 
 class Container:
@@ -76,13 +99,40 @@ class Container:
             pipeline, SqlMessageRepository(self._database), self._settings.multi_turn_window
         )
         return InputGuard(
-            messages=self._guard(conversation, self._settings.policy_profile, RedactionSanitizer()),
+            messages=self._guard(
+                conversation,
+                InputPolicyEnforcer(
+                    self._engine(self._settings.policy_profile), RedactionSanitizer()
+                ),
+            ),
             documents=self._guard(
                 SingleTextAnalyzer(pipeline),
-                self._settings.document_policy_profile,
-                DocumentSanitizer(RedactionSanitizer()),
+                InputPolicyEnforcer(
+                    self._engine(self._settings.document_policy_profile),
+                    DocumentSanitizer(RedactionSanitizer()),
+                ),
             ),
         )
+
+    @cached_property
+    def output_guard(self) -> OutputGuard:
+        pipeline = ScanPipeline(
+            normalizer=IdentityNormalizer(),
+            tiers=DetectorTiers(self._output_detectors(), EVERY_TIER),
+            aggregator=ScoreAggregator(),
+        )
+        enforcer = OutputPolicyEnforcer(
+            self._engine(self._settings.policy_profile), MaskingSanitizer()
+        )
+        return OutputGuard(self._guard(SingleTextAnalyzer(pipeline), enforcer))
+
+    @cached_property
+    def canary_service(self) -> CanaryService:
+        return CanaryService(self._canaries)
+
+    @cached_property
+    def system_prompt(self) -> RegisteredSystemPrompt:
+        return RegisteredSystemPrompt()
 
     @cached_property
     def scan_repository(self) -> ScanRepository:
@@ -109,12 +159,18 @@ class Container:
         return SqlAttackSampleRepository(self._database)
 
     @cached_property
+    def _canaries(self) -> CanaryRepository:
+        return SqlCanaryRepository(self._database)
+
+    @cached_property
     def _embedder(self) -> EmbeddingProvider:
         return SentenceTransformerEmbeddings(self._settings.embedding_model)
 
-    def _guard(self, analyzer: RequestAnalyzer, profile_name: str, sanitizer: Sanitizer) -> Guard:
-        engine = PolicyEngine(self.policy.profile(profile_name))
-        return Guard(analyzer, PolicyEnforcer(engine, sanitizer), self.scan_repository)
+    def _guard(self, analyzer: RequestAnalyzer, enforcer: Enforcer) -> Guard:
+        return Guard(analyzer, enforcer, self.scan_repository)
+
+    def _engine(self, profile_name: str) -> PolicyEngine:
+        return PolicyEngine(self.policy.profile(profile_name))
 
     def _build_pipeline(self) -> ScanPipeline:
         return ScanPipeline(
@@ -136,6 +192,13 @@ class Container:
         if llm_provider is not None:
             detectors.append(LLMJudgeDetector(llm_provider))
         return detectors
+
+    def _output_detectors(self) -> list[Detector]:
+        return [
+            CanaryLeakDetector(self._canaries),
+            PIIDetector(),
+            PromptLeakDetector(self._embedder, self.system_prompt),
+        ]
 
     def _classifier_available(self) -> bool:
         if not self._settings.classifier_enabled:

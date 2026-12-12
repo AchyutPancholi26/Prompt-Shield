@@ -5,7 +5,7 @@
 profiles:
   default:
     input:  { allow_below: 0.35, block_above: 0.75 }
-    output: { block_on: [canary_leak], sanitize_on: [pii] }
+    output: { block_on: [canary_leak, prompt_leak], sanitize_on: [pii] }
   documents:
     input:  { allow_below: 0.25, block_above: 0.6 }
 

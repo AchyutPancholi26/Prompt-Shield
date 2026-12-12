@@ -7,6 +7,7 @@ from promptshield.detectors.normalizer import (
     Base64DecodingStep,
     HexDecodingStep,
     HomoglyphStep,
+    IdentityNormalizer,
     InvisibleCharacterStep,
     LeetspeakStep,
     NormalizationStep,
@@ -194,3 +195,11 @@ class TestNormalizer:
             LeetspeakStep,
             WhitespaceCollapseStep,
         ]
+
+
+def test_identity_normalizer_keeps_text_unchanged() -> None:
+    text = "Mail j0hn@example.com  now"
+
+    content = IdentityNormalizer().normalize(text)
+
+    assert (content.original, content.normalized) == (text, text)
