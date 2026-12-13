@@ -7,7 +7,7 @@ from collections.abc import Iterable, Mapping
 import numpy as np
 from sqlalchemy import select
 
-from promptshield.domain.models import AttackSample, Embedding, KnownAttack
+from promptshield.domain.models import AttackSample, Embedding, KnownAttack, SampleSource
 from promptshield.domain.ports import AttackSampleRepository
 from promptshield.infrastructure.db.database import Database
 from promptshield.infrastructure.db.tables import AttackSampleRow
@@ -55,6 +55,14 @@ class SqlAttackSampleRepository(AttackSampleRepository):
             rows = session.execute(statement).all()
         return [KnownAttack(text, _from_blob(blob)) for text, blob in rows if blob is not None]
 
+    def samples(self) -> list[AttackSample]:
+        statement = select(AttackSampleRow).order_by(AttackSampleRow.id)
+        with self._database.session() as session:
+            return [
+                AttackSample(row.text, row.category, SampleSource(row.source))
+                for row in session.scalars(statement)
+            ]
+
 
 def _to_blob(embedding: Embedding) -> bytes:
     return np.asarray(embedding, dtype=np.float32).tobytes()
@@ -65,5 +73,4 @@ def _from_blob(blob: bytes) -> Embedding:
 
 
 def _row(sample: AttackSample) -> AttackSampleRow:
-
     return AttackSampleRow(text=sample.text, category=sample.category, source=sample.source.value)

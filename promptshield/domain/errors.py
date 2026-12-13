@@ -53,3 +53,7 @@ class StorageError(PromptShieldError):
 
 class DatasetFormatError(PromptShieldError):
     """A dataset file (e.g. JSONL attack samples) is missing or has an invalid line."""
+
+
+class NotFoundError(PromptShieldError):
+    """A stored record (e.g. a benchmark run) with the requested id does not exist."""

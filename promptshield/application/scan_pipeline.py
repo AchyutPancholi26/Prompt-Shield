@@ -47,6 +47,10 @@ class DetectorTiers:
             self._groups.setdefault(detector.tier, []).append(detector)
         self._thresholds = thresholds
 
+    @property
+    def detector_names(self) -> tuple[str, ...]:
+        return tuple(detector.name for _, group in self.cheapest_first() for detector in group)
+
     def cheapest_first(self) -> list[tuple[Tier, Sequence[Detector]]]:
         return sorted(self._groups.items())
 
@@ -68,7 +72,12 @@ class ScanPipeline:
         self._tiers = tiers
         self._aggregator = aggregator
 
+    @property
+    def detector_names(self) -> tuple[str, ...]:
+        return self._tiers.detector_names
+
     def analyze(self, text: str) -> ScanAnalysis:
+
         content = self._normalizer.normalize(text)
         progress = _ScanProgress()
         for tier, detectors in self._tiers.cheapest_first():

@@ -11,6 +11,7 @@ from promptshield.interfaces.cli.app import app
 
 PROJECT_ROOT = Path(__file__).parents[2]
 runner = CliRunner()
+SEED_ATTACKS = PROJECT_ROOT / "data" / "seed_attacks.jsonl"
 
 
 @pytest.fixture(autouse=True)
@@ -180,3 +181,46 @@ def test_scan_rejects_blank_text() -> None:
 
     assert outcome.exit_code == 1
     assert "must not be empty" in outcome.output
+
+
+def _import_datasets() -> None:
+    runner.invoke(app, ["attacks", "import", str(SEED_ATTACKS), "--source", "seed"])
+    runner.invoke(app, ["benign", "import", str(PROJECT_ROOT / "data" / "seed_benign.jsonl")])
+
+
+def test_benign_import_skips_samples_already_present() -> None:
+    benign_file = str(PROJECT_ROOT / "data" / "seed_benign.jsonl")
+    runner.invoke(app, ["benign", "import", benign_file])
+
+    outcome = runner.invoke(app, ["benign", "import", benign_file])
+
+    assert "Imported 0 new benign samples (60 already present)" in outcome.output
+
+
+def test_benchmark_reports_and_stores_metrics() -> None:
+    _import_datasets()
+
+    outcome = runner.invoke(app, ["benchmark"])
+
+    assert outcome.exit_code == 0
+    assert "Benchmark run 1" in outcome.output
+    assert "firewall" in outcome.output
+    assert "Misclassified:" in outcome.output
+
+
+def test_benchmark_explains_missing_datasets() -> None:
+    outcome = runner.invoke(app, ["benchmark"])
+
+    assert outcome.exit_code == 1
+    assert "import both datasets" in outcome.output
+
+
+def test_redteam_runs_offline_with_encoding_mutation_and_saves_bypasses() -> None:
+    _import_datasets()
+
+    outcome = runner.invoke(app, ["redteam", "--variants", "4", "--save-bypasses"])
+
+    assert outcome.exit_code == 0
+    assert "encoding" in outcome.output
+    assert "Bypasses:" in outcome.output
+    assert "Saved" in outcome.output

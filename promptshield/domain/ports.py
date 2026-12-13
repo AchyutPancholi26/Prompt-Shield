@@ -3,6 +3,12 @@
 from abc import ABC, abstractmethod
 from collections.abc import Iterable, Mapping, Sequence
 
+from promptshield.domain.benchmark import (
+    BenchmarkDetail,
+    BenchmarkRun,
+    BenchmarkSummary,
+    BenignSample,
+)
 from promptshield.domain.models import (
     AttackSample,
     CanaryToken,
@@ -67,6 +73,10 @@ class AttackSampleRepository(ABC):
     def known_attacks(self) -> list[KnownAttack]:
         """Return every stored sample that has an embedding."""
 
+    @abstractmethod
+    def samples(self) -> list[AttackSample]:
+        """Return every stored sample, oldest first."""
+
 
 class EmbeddingProvider(ABC):
     """Turns texts into embedding vectors of a fixed length."""
@@ -123,3 +133,31 @@ class SystemPromptSource(ABC):
     @abstractmethod
     def system_prompt(self) -> str | None:
         """Return the registered system prompt, or ``None`` if none is registered."""
+
+
+class BenignSampleRepository(ABC):
+    """Harmless samples used to measure false positives."""
+
+    @abstractmethod
+    def add_new(self, samples: Iterable[BenignSample]) -> int:
+        """Store samples whose text is not stored yet; return how many were added."""
+
+    @abstractmethod
+    def samples(self) -> list[BenignSample]:
+        """Return every stored benign sample, oldest first."""
+
+
+class BenchmarkRepository(ABC):
+    """History of benchmark runs with their per-sample results."""
+
+    @abstractmethod
+    def add(self, run: BenchmarkRun) -> int:
+        """Store the run and its outcomes; return the new run id."""
+
+    @abstractmethod
+    def recent(self, limit: int) -> list[BenchmarkSummary]:
+        """Return the latest runs, newest first."""
+
+    @abstractmethod
+    def get(self, run_id: int) -> BenchmarkDetail:
+        """Return one run; raises ``NotFoundError`` if it does not exist."""
