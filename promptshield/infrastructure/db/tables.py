@@ -76,3 +76,43 @@ class CanaryTokenRow(Base):
     session_id: Mapped[str] = mapped_column(String(128), unique=True, index=True)
     token: Mapped[str] = mapped_column(String(64), unique=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+
+
+class BenignSampleRow(Base):
+    __tablename__ = "benign_samples"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    text: Mapped[str] = mapped_column(Text, unique=True)
+    category: Mapped[str] = mapped_column(String(64))
+
+
+class BenchmarkRunRow(Base):
+    __tablename__ = "benchmark_runs"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    finished_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    config_json: Mapped[dict[str, str]] = mapped_column(JSON)
+    precision: Mapped[float]
+    recall: Mapped[float]
+    fpr: Mapped[float]
+    f1: Mapped[float]
+    avg_latency_ms: Mapped[float]
+    detector_metrics_json: Mapped[dict[str, dict[str, float]]] = mapped_column(JSON)
+    results: Mapped[list[BenchmarkResultRow]] = relationship(
+        back_populates="run", cascade="all, delete-orphan", order_by="BenchmarkResultRow.id"
+    )
+
+
+class BenchmarkResultRow(Base):
+    __tablename__ = "benchmark_results"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    run_id: Mapped[int] = mapped_column(
+        ForeignKey("benchmark_runs.id", ondelete="CASCADE"), index=True
+    )
+    sample_text: Mapped[str] = mapped_column(Text)
+    expected: Mapped[str] = mapped_column(String(16))
+    predicted: Mapped[str] = mapped_column(String(16))
+    score: Mapped[float]
+    run: Mapped[BenchmarkRunRow] = relationship(back_populates="results")

@@ -13,14 +13,17 @@ from rich.console import Console
 from promptshield.container import Container
 from promptshield.domain.errors import PromptShieldError
 from promptshield.domain.models import SampleSource, ScanQuery, Verdict
+from promptshield.interfaces.cli.benchmark_report import BenchmarkReport, RedTeamTable
 from promptshield.interfaces.cli.log_report import LogReport
 from promptshield.interfaces.cli.scan_report import ScanReport
 
 app = typer.Typer(help="PromptShield: a prompt injection firewall for LLM applications.")
 db_app = typer.Typer(help="Manage the database schema.")
 attacks_app = typer.Typer(help="Manage the attack sample library.")
+benign_app = typer.Typer(help="Manage the benign samples used by the benchmark.")
 app.add_typer(db_app, name="db")
 app.add_typer(attacks_app, name="attacks")
+app.add_typer(benign_app, name="benign")
 console = Console()
 error_console = Console(stderr=True)
 
@@ -90,7 +93,8 @@ def import_attacks(
     """Add attack samples from a JSONL file; samples already in the library are skipped."""
     with _reported_errors():
         container = Container.from_environment()
-        report = container.attack_library.import_samples(container.attack_reader.read(path, source))
+        samples = container.dataset_reader.read_attacks(path, source)
+        report = container.attack_library.import_samples(samples)
     console.print(
         f"Imported {report.added} new attack samples ({report.already_present} already present)."
     )
@@ -107,6 +111,44 @@ def _read_text(path: Path) -> str:
         return path.read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError) as error:
         raise typer.BadParameter(f"Cannot read {path}: {error}") from error
+
+
+@benign_app.command("import")
+def import_benign(
+    path: Annotated[Path, typer.Argument(help="JSON Lines file with text and category.")],
+) -> None:
+    """Add benign samples from a JSONL file; samples already stored are skipped."""
+    with _reported_errors():
+        container = Container.from_environment()
+        samples = container.dataset_reader.read_benign(path)
+        added = container.benign_samples.add_new(samples)
+    console.print(f"Imported {added} new benign samples ({len(samples) - added} already present).")
+
+
+@app.command()
+def benchmark() -> None:
+    """Measure precision, recall, false positive rate and F1 on the stored samples; save the run."""
+    with _reported_errors():
+        saved = Container.from_environment().benchmark.run()
+    BenchmarkReport(console).render(saved)
+
+
+@app.command()
+def redteam(
+    variants: Annotated[int, typer.Option(min=1, help="How many attack variants to try.")] = 20,
+    *,
+    save_bypasses: Annotated[
+        bool, typer.Option("--save-bypasses", help="Add variants that got through to the library.")
+    ] = False,
+) -> None:
+    """Mutate seed attacks and report which variants bypass the firewall."""
+    with _reported_errors():
+        red_team = Container.from_environment().red_team
+        report = red_team.run(variants)
+        saved = red_team.save_bypasses(report) if save_bypasses else 0
+    RedTeamTable(console).render(report)
+    if save_bypasses:
+        console.print(f"Saved {saved} new bypasses to the attack library.")
 
 
 @contextmanager

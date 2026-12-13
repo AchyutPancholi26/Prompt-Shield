@@ -24,6 +24,9 @@ class InMemoryAttackSamples(AttackSampleRepository):
     def known_attacks(self) -> list[KnownAttack]:
         return [KnownAttack(t, e) for t, e in self.embeddings.items() if e is not None]
 
+    def samples(self) -> list[AttackSample]:
+        return [AttackSample(text, "override", SampleSource.SEED) for text in self.embeddings]
+
 
 def _samples(*texts: str) -> list[AttackSample]:
     return [AttackSample(text, "override", SampleSource.SEED) for text in texts]

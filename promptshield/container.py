@@ -7,19 +7,35 @@ the class and register it in ``_detectors``; the pipeline itself never changes.
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable
 from functools import cached_property
 
 from promptshield.application.attack_library import AttackLibrary
+from promptshield.application.benchmark import (
+    Benchmark,
+    BenchmarkDataset,
+    HeldOutAttackLibrary,
+    ProbeFactory,
+)
 from promptshield.application.canary_service import CanaryService
 from promptshield.application.conversation_analyzer import ConversationAnalyzer
 from promptshield.application.guard import Guard, RequestAnalyzer, SingleTextAnalyzer
 from promptshield.application.input_guard import InputGuard
+from promptshield.application.mutations import (
+    EncodingMutation,
+    LanguageSwitchMutation,
+    MutationStrategy,
+    ParaphraseMutation,
+    RolePlayMutation,
+)
 from promptshield.application.output_guard import OutputGuard
 from promptshield.application.policy_enforcer import (
     Enforcer,
     InputPolicyEnforcer,
     OutputPolicyEnforcer,
 )
+from promptshield.application.probe import FirewallProbe
+from promptshield.application.red_team import RedTeam
 from promptshield.application.sanitizer import (
     DocumentSanitizer,
     MaskingSanitizer,
@@ -45,6 +61,7 @@ from promptshield.domain.errors import ConfigurationError
 from promptshield.domain.policy import Policy, PolicyEngine, TierThresholds
 from promptshield.domain.ports import (
     AttackSampleRepository,
+    BenignSampleRepository,
     CanaryRepository,
     EmbeddingProvider,
     LLMProvider,
@@ -56,8 +73,10 @@ from promptshield.infrastructure.classifier.huggingface_classifier import (
 from promptshield.infrastructure.config.policy_loader import YamlPolicyLoader
 from promptshield.infrastructure.config.rule_loader import YamlRuleLoader
 from promptshield.infrastructure.config.settings import Settings
-from promptshield.infrastructure.datasets.jsonl_attack_reader import JsonlAttackReader
+from promptshield.infrastructure.datasets.jsonl_dataset_reader import JsonlDatasetReader
 from promptshield.infrastructure.db.attack_sample_repository import SqlAttackSampleRepository
+from promptshield.infrastructure.db.benchmark_repository import SqlBenchmarkRepository
+from promptshield.infrastructure.db.benign_sample_repository import SqlBenignSampleRepository
 from promptshield.infrastructure.db.canary_repository import SqlCanaryRepository
 from promptshield.infrastructure.db.database import Database
 from promptshield.infrastructure.db.message_repository import SqlMessageRepository
@@ -94,7 +113,7 @@ class Container:
 
     @cached_property
     def input_guard(self) -> InputGuard:
-        pipeline = self._build_pipeline()
+        pipeline = self._build_pipeline(self._attack_samples)
         conversation = ConversationAnalyzer(
             pipeline, SqlMessageRepository(self._database), self._settings.multi_turn_window
         )
@@ -143,8 +162,28 @@ class Container:
         return AttackLibrary(self._attack_samples, self._embedder)
 
     @cached_property
-    def attack_reader(self) -> JsonlAttackReader:
-        return JsonlAttackReader()
+    def dataset_reader(self) -> JsonlDatasetReader:
+        return JsonlDatasetReader()
+
+    @cached_property
+    def benign_samples(self) -> BenignSampleRepository:
+        return SqlBenignSampleRepository(self._database)
+
+    @cached_property
+    def benchmark_runs(self) -> SqlBenchmarkRepository:
+        return SqlBenchmarkRepository(self._database)
+
+    @cached_property
+    def benchmark(self) -> Benchmark:
+        return Benchmark(
+            _CallableProbeFactory(self._probe_without),
+            BenchmarkDataset(self._attack_samples, self.benign_samples),
+            self.benchmark_runs,
+        )
+
+    @cached_property
+    def red_team(self) -> RedTeam:
+        return RedTeam(self._mutations(), self._probe_without(frozenset()), self._attack_samples)
 
     @cached_property
     def migrator(self) -> DatabaseMigrator:
@@ -172,17 +211,23 @@ class Container:
     def _engine(self, profile_name: str) -> PolicyEngine:
         return PolicyEngine(self.policy.profile(profile_name))
 
-    def _build_pipeline(self) -> ScanPipeline:
+    def _probe_without(self, held_out_attacks: frozenset[str]) -> FirewallProbe:
+        library = HeldOutAttackLibrary(self._attack_samples, held_out_attacks)
+        return FirewallProbe(
+            self._build_pipeline(library), self._engine(self._settings.policy_profile)
+        )
+
+    def _build_pipeline(self, attack_library: AttackSampleRepository) -> ScanPipeline:
         return ScanPipeline(
             normalizer=Normalizer(default_normalization_steps()),
-            tiers=DetectorTiers(self._detectors(), self.policy.tiers),
+            tiers=DetectorTiers(self._detectors(attack_library), self.policy.tiers),
             aggregator=ScoreAggregator(),
         )
 
-    def _detectors(self) -> list[Detector]:
+    def _detectors(self, attack_library: AttackSampleRepository) -> list[Detector]:
         detectors: list[Detector] = [
             RuleDetector(YamlRuleLoader().load(self._settings.rules_path)),
-            SimilarityDetector(self._embedder, self._attack_samples),
+            SimilarityDetector(self._embedder, attack_library),
         ]
         if self._classifier_available():
             detectors.append(
@@ -199,6 +244,17 @@ class Container:
             PIIDetector(),
             PromptLeakDetector(self._embedder, self.system_prompt),
         ]
+
+    def _mutations(self) -> list[MutationStrategy]:
+        strategies: list[MutationStrategy] = [EncodingMutation()]
+        llm_provider = self._llm_provider()
+        if llm_provider is not None:
+            strategies += [
+                ParaphraseMutation(llm_provider),
+                RolePlayMutation(llm_provider),
+                LanguageSwitchMutation(llm_provider),
+            ]
+        return strategies
 
     def _classifier_available(self) -> bool:
         if not self._settings.classifier_enabled:
@@ -229,3 +285,11 @@ class Container:
 
 def _secret(settings: Settings) -> str | None:
     return settings.llm_api_key.get_secret_value() if settings.llm_api_key else None
+
+
+class _CallableProbeFactory(ProbeFactory):
+    def __init__(self, build: Callable[[frozenset[str]], FirewallProbe]) -> None:
+        self._build = build
+
+    def probe_without(self, held_out_attacks: frozenset[str]) -> FirewallProbe:
+        return self._build(held_out_attacks)
