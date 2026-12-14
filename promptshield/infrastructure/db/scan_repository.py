@@ -2,11 +2,10 @@
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
-
-from sqlalchemy import select
+from sqlalchemy import Select, select
 from sqlalchemy.orm import selectinload
 
+from promptshield.domain.errors import NotFoundError
 from promptshield.domain.models import (
     DetectorFinding,
     Direction,
@@ -20,7 +19,7 @@ from promptshield.domain.models import (
 )
 from promptshield.domain.ports import ScanRepository
 from promptshield.infrastructure.db.database import Database
-from promptshield.infrastructure.db.tables import DetectorFindingRow, ScanRow
+from promptshield.infrastructure.db.tables import DetectorFindingRow, ScanRow, as_utc
 
 
 class SqlScanRepository(ScanRepository):
@@ -40,11 +39,25 @@ class SqlScanRepository(ScanRepository):
             .options(selectinload(ScanRow.findings))
             .order_by(ScanRow.id.desc())
             .limit(query.limit)
+            .offset(query.offset)
         )
-        if query.verdict is not None:
-            statement = statement.where(ScanRow.verdict == query.verdict.value)
         with self._database.session() as session:
-            return [_scan_record(row) for row in session.scalars(statement)]
+            return [_scan_record(row) for row in session.scalars(_filtered(statement, query))]
+
+    def get(self, scan_id: int) -> ScanRecord:
+        with self._database.session() as session:
+            row = session.get(ScanRow, scan_id, options=[selectinload(ScanRow.findings)])
+            if row is None:
+                raise NotFoundError(f"Scan {scan_id} does not exist")
+            return _scan_record(row)
+
+
+def _filtered(statement: Select[ScanRow], query: ScanQuery) -> Select[ScanRow]:
+    if query.verdict is not None:
+        statement = statement.where(ScanRow.verdict == query.verdict.value)
+    if query.direction is not None:
+        statement = statement.where(ScanRow.direction == query.direction.value)
+    return statement
 
 
 def _scan_row(result: ScanResult) -> ScanRow:
@@ -75,7 +88,7 @@ def _finding_row(finding: DetectorFinding) -> DetectorFindingRow:
 def _scan_record(row: ScanRow) -> ScanRecord:
     return ScanRecord(
         scan_id=row.id,
-        created_at=_as_utc(row.created_at),
+        created_at=as_utc(row.created_at),
         session_id=row.session_id,
         direction=Direction(row.direction),
         original_text=row.original_text,
@@ -97,8 +110,3 @@ def _finding(row: DetectorFindingRow) -> DetectorFinding:
         spans=tuple(Span(start, end) for start, end in row.spans_json),
         latency_ms=row.latency_ms,
     )
-
-
-def _as_utc(moment: datetime) -> datetime:
-    # SQLite drops the timezone; every timestamp is written in UTC.
-    return moment if moment.tzinfo else moment.replace(tzinfo=UTC)

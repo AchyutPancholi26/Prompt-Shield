@@ -105,7 +105,8 @@ def test_records_every_scan() -> None:
     message = guard.scan("hello")
     document = guard.scan_document("a page", source="wiki")
 
-    assert scans.results == [message, document]
+    assert [r.request.text for r in scans.results] == ["hello", "a page"]
+    assert (message.scan_id, document.scan_id) == (1, 2)
 
 
 def test_rejects_blank_input() -> None:

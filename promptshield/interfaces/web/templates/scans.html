@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% from "_macros.html" import verdict_badge %}
+{% block title %}Audit log{% endblock %}
+{% block content %}
+<h1>Audit log</h1>
+<form class="filters" method="get" action="/scans">
+  <label for="verdict">Verdict</label>
+  <select id="verdict" name="verdict">
+    {% for value in ["", "allow", "sanitize", "block"] %}
+    <option value="{{ value }}"{% if filters.verdict == value %} selected{% endif %}>{{ value or "all" }}</option>
+    {% endfor %}
+  </select>
+  <label for="direction">Direction</label>
+  <select id="direction" name="direction">
+    {% for value in ["", "input", "output", "document"] %}
+    <option value="{{ value }}"{% if filters.direction == value %} selected{% endif %}>{{ value or "all" }}</option>
+    {% endfor %}
+  </select>
+  <button type="submit">Filter</button>
+</form>
+<table class="clickable">
+  <thead>
+    <tr><th scope="col">ID</th><th scope="col">Time (UTC)</th><th scope="col">Direction</th><th scope="col">Verdict</th><th scope="col" class="num">Score</th><th scope="col">Text</th></tr>
+  </thead>
+  <tbody>
+    {% for record in records %}
+    <tr>
+      <td><a href="/scans/{{ record.scan_id }}">{{ record.scan_id }}</a></td>
+      <td>{{ record.created_at.strftime("%Y-%m-%d %H:%M:%S") }}</td>
+      <td>{{ record.direction.value }}</td>
+      <td>{{ verdict_badge(record.verdict.value) }}</td>
+      <td class="num">{{ "%.2f" | format(record.score.value) }}</td>
+      <td class="mono"><a href="/scans/{{ record.scan_id }}">{{ record.original_text | preview }}</a></td>
+    </tr>
+    {% else %}
+    <tr><td colspan="6">No scans match.</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+<nav class="pager" aria-label="Pages">
+  {% if previous_link %}<a href="{{ previous_link }}">Previous</a>{% endif %}
+  <span>Page {{ filters.page }}</span>
+  {% if next_link %}<a href="{{ next_link }}">Next</a>{% endif %}
+</nav>
+{% endblock %}

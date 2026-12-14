@@ -205,3 +205,8 @@ class TestCanaryToken:
     def test_rejects_value_in_wrong_format(self) -> None:
         with pytest.raises(InvalidValueError):
             CanaryToken("pscanary-XYZ")
+
+
+def test_scan_query_rejects_negative_offset() -> None:
+    with pytest.raises(InvalidValueError):
+        ScanQuery(offset=-1)

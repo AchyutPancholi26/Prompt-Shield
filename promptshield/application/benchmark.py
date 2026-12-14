@@ -16,7 +16,7 @@ from promptshield.domain.benchmark import (
     SampleLabel,
 )
 from promptshield.domain.errors import InvalidValueError
-from promptshield.domain.models import AttackSample, Embedding, KnownAttack
+from promptshield.domain.models import AttackSample, Embedding, KnownAttack, StoredAttackSample
 from promptshield.domain.ports import (
     AttackSampleRepository,
     BenchmarkRepository,
@@ -54,6 +54,12 @@ class HeldOutAttackLibrary(AttackSampleRepository):
         raise NotImplementedError("HeldOutAttackLibrary is read-only")
 
     def store_embeddings(self, embeddings: Mapping[str, Embedding]) -> None:
+        raise NotImplementedError("HeldOutAttackLibrary is read-only")
+
+    def entries(self) -> list[StoredAttackSample]:
+        raise NotImplementedError("HeldOutAttackLibrary only serves benchmark scans")
+
+    def delete(self, sample_id: int) -> None:
         raise NotImplementedError("HeldOutAttackLibrary is read-only")
 
 

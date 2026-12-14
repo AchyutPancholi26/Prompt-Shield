@@ -1,6 +1,7 @@
 """Test doubles shared by unit tests. No I/O, no network, fully deterministic."""
 
 from collections.abc import Sequence
+from datetime import UTC, datetime
 
 from promptshield.domain.detectors import Detector
 from promptshield.domain.errors import DetectorError, ProviderUnavailableError
@@ -108,6 +109,9 @@ class InMemoryScanRepository(ScanRepository):
     def recent(self, query: ScanQuery) -> list[ScanRecord]:
         raise NotImplementedError
 
+    def get(self, scan_id: int) -> ScanRecord:
+        return _record_of(self.results[scan_id - 1], scan_id)
+
 
 class InMemoryMessageRepository(MessageRepository):
     def __init__(self) -> None:
@@ -155,3 +159,20 @@ class OfflineEmbeddingProvider(EmbeddingProvider):
 
     def embed(self, texts: Sequence[str]) -> list[Embedding]:
         raise ProviderUnavailableError("embedding model not installed")
+
+
+def _record_of(result: ScanResult, scan_id: int) -> ScanRecord:
+    return ScanRecord(
+        scan_id=scan_id,
+        created_at=datetime(2026, 1, 1, tzinfo=UTC),
+        session_id=result.request.session_id,
+        direction=result.request.direction,
+        original_text=result.request.text,
+        normalized_text=result.normalized_text,
+        score=result.score,
+        verdict=result.verdict,
+        policy_profile=result.policy_profile,
+        tiers_run=result.tiers_run,
+        total_latency_ms=result.total_latency_ms,
+        findings=result.findings,
+    )

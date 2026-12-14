@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Scan{% endblock %}
+{% block content %}
+<h1>Scan</h1>
+<form class="scan-form" hx-post="/scan" hx-target="#result" method="post" action="/scan">
+  <label for="text">Text</label>
+  <textarea id="text" name="text" rows="8" required></textarea>
+  <div class="row">
+    <label for="direction">Direction</label>
+    <select id="direction" name="direction">
+      <option value="input">input</option>
+      <option value="output">output</option>
+      <option value="document">document</option>
+    </select>
+    <button type="submit">Scan</button>
+  </div>
+</form>
+<section id="result" aria-live="polite"></section>
+{% endblock %}

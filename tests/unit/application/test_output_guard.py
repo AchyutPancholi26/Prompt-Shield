@@ -36,7 +36,8 @@ def test_sanitizes_response_and_records_it_as_output() -> None:
     assert result.verdict is Verdict.SANITIZE
     assert result.sanitized_text == f"Call {REDACTION_MARKER} today"
     assert result.request.direction is Direction.OUTPUT
-    assert scans.results == [result]
+    assert result.scan_id == 1
+    assert scans.get(1).original_text == "Call 555-0100 today"
 
 
 def test_allows_clean_response() -> None:

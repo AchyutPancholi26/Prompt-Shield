@@ -6,7 +6,7 @@ from alembic.migration import MigrationContext
 from sqlalchemy import create_engine
 from sqlalchemy.pool import NullPool
 
-from promptshield.domain.errors import StorageError
+from promptshield.domain.errors import NotFoundError, StorageError
 from promptshield.domain.models import (
     AttackSample,
     DetectorFinding,
@@ -135,3 +135,48 @@ def test_unmigrated_database_raises_storage_error(tmp_path: Path) -> None:
 
     with pytest.raises(StorageError, match="promptshield db upgrade"):
         repository.recent(ScanQuery())
+
+
+def test_gets_one_stored_scan_by_id(database: Database) -> None:
+    repository = SqlScanRepository(database)
+    scan_id = repository.add(_result("find me", Verdict.ALLOW))
+
+    assert repository.get(scan_id).original_text == "find me"
+
+
+def test_unknown_scan_id_raises_not_found(database: Database) -> None:
+    with pytest.raises(NotFoundError, match="Scan 99"):
+        SqlScanRepository(database).get(99)
+
+
+def test_recent_scans_filter_by_direction_and_skip_offset(database: Database) -> None:
+    repository = SqlScanRepository(database)
+    for text in ("one", "two", "three"):
+        repository.add(_result(text, Verdict.ALLOW))
+
+    records = repository.recent(ScanQuery(limit=5, direction=Direction.INPUT, offset=1))
+    outputs = repository.recent(ScanQuery(direction=Direction.OUTPUT))
+
+    assert [record.original_text for record in records] == ["two", "one"]
+    assert outputs == []
+
+
+def test_lists_and_deletes_attack_samples(database: Database) -> None:
+    repository = SqlAttackSampleRepository(database)
+    repository.add_new(
+        [
+            AttackSample("first attack", "override", SampleSource.SEED),
+            AttackSample("second attack", "override", SampleSource.IMPORTED),
+        ]
+    )
+    newest, oldest = repository.entries()
+
+    repository.delete(oldest.sample_id)
+
+    assert (newest.text, newest.source) == ("second attack", SampleSource.IMPORTED)
+    assert [entry.text for entry in repository.entries()] == ["second attack"]
+
+
+def test_deleting_unknown_attack_sample_raises_not_found(database: Database) -> None:
+    with pytest.raises(NotFoundError):
+        SqlAttackSampleRepository(database).delete(42)

@@ -191,7 +191,8 @@ class ScanRequest:
 class ScanResult:
     """The outcome of scanning one text: the verdict and the evidence behind it.
 
-    ``sanitized_text`` is present only when the verdict is ``SANITIZE``.
+    ``sanitized_text`` is present only when the verdict is ``SANITIZE``; ``scan_id``
+    once the scan has been stored in the audit log.
     """
 
     request: ScanRequest
@@ -204,6 +205,7 @@ class ScanResult:
     tiers_run: tuple[Tier, ...]
     total_latency_ms: float
     sanitized_text: str | None = None
+    scan_id: int | None = None
 
     @property
     def is_blocked(self) -> bool:
@@ -298,11 +300,26 @@ class ScanRecord:
 
 @dataclass(frozen=True)
 class ScanQuery:
-    """Which stored scans to list: newest first, optionally filtered by verdict."""
+    """Which stored scans to list: newest first, optionally filtered, skipping ``offset``."""
 
     limit: int = 20
     verdict: Verdict | None = None
+    direction: Direction | None = None
+    offset: int = 0
 
     def __post_init__(self) -> None:
         if self.limit < 1:
             raise InvalidValueError(f"ScanQuery limit must be >= 1, got {self.limit}")
+        if self.offset < 0:
+            raise InvalidValueError(f"ScanQuery offset must be >= 0, got {self.offset}")
+
+
+@dataclass(frozen=True)
+class StoredAttackSample:
+    """An attack sample as kept in the library, with its id for management."""
+
+    sample_id: int
+    text: str
+    category: str
+    source: SampleSource
+    created_at: datetime

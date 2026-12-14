@@ -19,6 +19,7 @@ from promptshield.domain.models import (
     ScanQuery,
     ScanRecord,
     ScanResult,
+    StoredAttackSample,
 )
 
 
@@ -40,6 +41,10 @@ class ScanRepository(ABC):
     @abstractmethod
     def recent(self, query: ScanQuery) -> list[ScanRecord]:
         """Return stored scans matching ``query``, newest first."""
+
+    @abstractmethod
+    def get(self, scan_id: int) -> ScanRecord:
+        """Return one stored scan; raises ``NotFoundError`` if it does not exist."""
 
 
 class MessageRepository(ABC):
@@ -76,6 +81,14 @@ class AttackSampleRepository(ABC):
     @abstractmethod
     def samples(self) -> list[AttackSample]:
         """Return every stored sample, oldest first."""
+
+    @abstractmethod
+    def entries(self) -> list[StoredAttackSample]:
+        """Return every stored sample with its id, newest first."""
+
+    @abstractmethod
+    def delete(self, sample_id: int) -> None:
+        """Remove one sample; raises ``NotFoundError`` if it does not exist."""
 
 
 class EmbeddingProvider(ABC):
