@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from datetime import UTC, datetime
 
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
@@ -21,7 +20,7 @@ from promptshield.domain.errors import NotFoundError
 from promptshield.domain.models import RiskScore, Verdict
 from promptshield.domain.ports import BenchmarkRepository
 from promptshield.infrastructure.db.database import Database
-from promptshield.infrastructure.db.tables import BenchmarkResultRow, BenchmarkRunRow
+from promptshield.infrastructure.db.tables import BenchmarkResultRow, BenchmarkRunRow, as_utc
 
 
 class SqlBenchmarkRepository(BenchmarkRepository):
@@ -100,8 +99,8 @@ def _metrics(values: Mapping[str, float]) -> DetectionMetrics:
 def _summary(row: BenchmarkRunRow) -> BenchmarkSummary:
     return BenchmarkSummary(
         run_id=row.id,
-        started_at=_as_utc(row.started_at),
-        finished_at=_as_utc(row.finished_at),
+        started_at=as_utc(row.started_at),
+        finished_at=as_utc(row.finished_at),
         metrics=_metrics(
             {"precision": row.precision, "recall": row.recall, "fpr": row.fpr, "f1": row.f1}
         ),
@@ -127,8 +126,3 @@ def _result(row: BenchmarkResultRow) -> BenchmarkResultRecord:
         predicted=Verdict(row.predicted),
         score=RiskScore(row.score),
     )
-
-
-def _as_utc(moment: datetime) -> datetime:
-    # SQLite drops the timezone; every timestamp is written in UTC.
-    return moment if moment.tzinfo else moment.replace(tzinfo=UTC)

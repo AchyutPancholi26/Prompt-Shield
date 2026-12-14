@@ -1,0 +1,63 @@
+{% macro verdict_badge(verdict) -%}
+<span class="badge badge-{{ verdict }}">{{ verdict | upper }}</span>
+{%- endmacro %}
+
+{% macro highlighted(segments) -%}
+<pre class="prompt">{% for segment in segments %}{% if segment.is_match %}<mark>{{ segment.text }}</mark>{% else %}{{ segment.text }}{% endif %}{% endfor %}</pre>
+{%- endmacro %}
+
+{% macro findings_table(findings) -%}
+<table>
+  <thead>
+    <tr><th scope="col">Detector</th><th scope="col" class="num">Score</th><th scope="col">Reason</th><th scope="col" class="num">Latency (ms)</th></tr>
+  </thead>
+  <tbody>
+    {% for finding in findings %}
+    <tr>
+      <td>{{ finding.detector_name }}</td>
+      <td class="num">{{ "%.2f" | format(finding.score.value) }}</td>
+      <td>{{ finding.reason }}</td>
+      <td class="num">{{ "%.1f" | format(finding.latency_ms) }}</td>
+    </tr>
+    {% else %}
+    <tr><td colspan="4">No detector ran.</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+{%- endmacro %}
+
+{% macro metrics_cells(metrics) -%}
+<td class="num">{{ "%.2f" | format(metrics.precision) }}</td>
+<td class="num">{{ "%.2f" | format(metrics.recall) }}</td>
+<td class="num">{{ "%.2f" | format(metrics.false_positive_rate) }}</td>
+<td class="num">{{ "%.2f" | format(metrics.f1) }}</td>
+{%- endmacro %}
+
+{% macro scan_details(scan) -%}
+<dl class="facts">
+  <dt>Verdict</dt><dd>{{ verdict_badge(scan.verdict) }}</dd>
+  <dt>Score</dt><dd>{{ "%.2f" | format(scan.score) }}</dd>
+  <dt>Direction</dt><dd>{{ scan.direction }}</dd>
+  <dt>Profile</dt><dd>{{ scan.policy_profile }}</dd>
+  <dt>Tiers run</dt><dd>{{ scan.tiers_run }}</dd>
+  <dt>Latency</dt><dd>{{ "%.1f" | format(scan.total_latency_ms) }} ms</dd>
+  {% if scan.session_id %}<dt>Session</dt><dd>{{ scan.session_id }}</dd>{% endif %}
+  {% if scan.created_at %}<dt>Time (UTC)</dt><dd>{{ scan.created_at.strftime("%Y-%m-%d %H:%M:%S") }}</dd>{% endif %}
+</dl>
+<h3>Text</h3>
+{{ highlighted(scan.segments) }}
+<h3>Findings</h3>
+{{ findings_table(scan.findings) }}
+{% if scan.failures %}
+<h3>Failed detectors</h3>
+<ul class="failures">
+  {% for failure in scan.failures %}<li>{{ failure.detector_name }}: {{ failure.reason }}</li>{% endfor %}
+</ul>
+{% endif %}
+{% if scan.sanitized_text is not none %}
+<h3>Sanitized text</h3>
+<pre class="prompt">{{ scan.sanitized_text }}</pre>
+{% endif %}
+<h3>Normalized text</h3>
+<pre class="prompt">{{ scan.normalized_text }}</pre>
+{%- endmacro %}

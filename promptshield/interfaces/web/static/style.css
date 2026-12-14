@@ -1,0 +1,285 @@
+/* PromptShield - one hand-written stylesheet.
+   Neutral palette; colour is used only for meaning (verdicts, matched text). */
+
+/* ---------- Tokens ---------- */
+:root {
+  --text: #111;
+  --muted: #555;
+  --border: #ddd;
+  --background: #fff;
+  --surface: #f7f7f7;
+  --accent: #2b5d8a;
+  --accent-hover: #1f4669;
+  --allow-text: #1e5e34;
+  --allow-background: #e4f1e8;
+  --sanitize-text: #6b4a00;
+  --sanitize-background: #fbf0d6;
+  --block-text: #8f1d1d;
+  --block-background: #f9e3e3;
+  --radius: 3px;
+  --font-ui: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: ui-monospace, "Cascadia Mono", Consolas, "Courier New", monospace;
+}
+
+/* ---------- Base ---------- */
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--background);
+  color: var(--text);
+  font: 14px/1.45 var(--font-ui);
+}
+
+main {
+  max-width: 1100px;
+  padding: 16px 20px 40px;
+}
+
+h1 {
+  font-size: 20px;
+  margin: 8px 0 12px;
+}
+
+h2 {
+  font-size: 16px;
+  margin: 20px 0 8px;
+}
+
+h3 {
+  font-size: 14px;
+  margin: 16px 0 6px;
+}
+
+a {
+  color: var(--accent);
+}
+
+a:hover {
+  color: var(--accent-hover);
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* ---------- Skip link and accessibility helpers ---------- */
+.skip-link {
+  position: absolute;
+  left: -9999px;
+}
+
+.skip-link:focus {
+  left: 8px;
+  top: 8px;
+  padding: 4px 8px;
+  background: var(--background);
+  border: 1px solid var(--border);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* ---------- Top navigation ---------- */
+.topbar {
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.topbar nav {
+  display: flex;
+  gap: 18px;
+  align-items: baseline;
+  max-width: 1100px;
+  padding: 10px 20px;
+}
+
+.topbar .brand {
+  font-weight: 600;
+  margin-right: 12px;
+}
+
+.topbar a {
+  text-decoration: none;
+}
+
+.topbar a[aria-current="page"] {
+  color: var(--text);
+  text-decoration: underline;
+}
+
+/* ---------- Forms ---------- */
+label {
+  font-weight: 600;
+}
+
+textarea,
+input,
+select {
+  font: inherit;
+  color: var(--text);
+  background: var(--background);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 4px 6px;
+}
+
+textarea {
+  display: block;
+  width: 100%;
+  margin: 4px 0 8px;
+  font-family: var(--font-mono);
+}
+
+.row,
+.filters {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+button {
+  font: inherit;
+  color: #fff;
+  background: var(--accent);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+  padding: 4px 12px;
+  cursor: pointer;
+}
+
+button:hover {
+  background: var(--accent-hover);
+}
+
+.button-secondary {
+  color: var(--accent);
+  background: var(--background);
+}
+
+.button-secondary:hover {
+  color: #fff;
+}
+
+/* ---------- Tables ---------- */
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 4px 0 12px;
+}
+
+th,
+td {
+  border: 1px solid var(--border);
+  padding: 4px 8px;
+  text-align: left;
+  vertical-align: top;
+}
+
+thead th {
+  background: var(--surface);
+}
+
+td form {
+  margin: 0;
+}
+
+.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.mono {
+  font-family: var(--font-mono);
+  font-size: 13px;
+}
+
+/* ---------- Prompt text and code ---------- */
+pre {
+  margin: 4px 0 12px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  font: 13px/1.4 var(--font-mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+mark {
+  color: var(--block-text);
+  background: var(--block-background);
+  text-decoration: underline;
+}
+
+/* ---------- Facts list ---------- */
+.facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 2px 16px;
+  margin: 8px 0;
+}
+
+.facts dt {
+  color: var(--muted);
+}
+
+.facts dd {
+  margin: 0;
+}
+
+/* ---------- Verdict badges (the only colour that carries meaning) ---------- */
+.badge {
+  display: inline-block;
+  padding: 0 6px;
+  border: 1px solid currentColor;
+  border-radius: var(--radius);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.badge-allow {
+  color: var(--allow-text);
+  background: var(--allow-background);
+}
+
+.badge-sanitize {
+  color: var(--sanitize-text);
+  background: var(--sanitize-background);
+}
+
+.badge-block {
+  color: var(--block-text);
+  background: var(--block-background);
+}
+
+/* ---------- Messages and pager ---------- */
+.message {
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.message-error {
+  color: var(--block-text);
+  border-color: var(--block-text);
+}
+
+.failures {
+  margin: 4px 0 12px;
+}
+
+.pager {
+  display: flex;
+  gap: 16px;
+}

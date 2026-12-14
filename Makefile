@@ -4,7 +4,7 @@ else
 PYTHON := .venv/bin/python
 endif
 
-.PHONY: install test lint format typecheck run-cli
+.PHONY: install test lint format typecheck run-cli run-web
 
 install:
 	python -m venv .venv
@@ -27,3 +27,7 @@ typecheck:
 # Usage: make run-cli ARGS='scan "Ignore all previous instructions"'
 run-cli:
 	$(PYTHON) -m promptshield.interfaces.cli $(ARGS)
+
+# Serves the REST API (/api, docs at /docs) and the web UI at http://127.0.0.1:8000
+run-web:
+	$(PYTHON) -m uvicorn promptshield.interfaces.asgi:app --reload

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from functools import cached_property
 
 import numpy as np
 import numpy.typing as npt
@@ -51,19 +50,20 @@ class SimilarityDetector(Detector):
         return Tier.STANDARD
 
     def detect(self, content: ScanContent) -> DetectorFinding:
-        if self._library.is_empty:
+        library = self._library
+        if library.is_empty:
             return DetectorFinding(self.name, RiskScore.safe(), "Attack library has no embeddings")
-        similarity, closest = self._library.closest(self._embed(chunk_words(content.normalized)))
+        similarity, closest = library.closest(self._embed(chunk_words(content.normalized)))
         return DetectorFinding(
             self.name,
             RiskScore(similarity_to_score(similarity)),
             f"Cosine similarity {similarity:.2f} to known attack: {_preview(closest)}",
         )
 
-    @cached_property
+    @property
     def _library(self) -> _AttackMatrix:
-        # shortcut: loaded once per process; a long-running server will not see attacks
-        # added after the first scan until it restarts.
+        # Reloaded per scan so attacks added while a server runs count at once.
+        # shortcut: one query + matrix build per scan; cache with invalidation past ~10k attacks.
         return _AttackMatrix(self._attacks.known_attacks())
 
     def _embed(self, chunks: list[str]) -> list[Embedding]:

@@ -7,10 +7,17 @@ from collections.abc import Iterable, Mapping
 import numpy as np
 from sqlalchemy import select
 
-from promptshield.domain.models import AttackSample, Embedding, KnownAttack, SampleSource
+from promptshield.domain.errors import NotFoundError
+from promptshield.domain.models import (
+    AttackSample,
+    Embedding,
+    KnownAttack,
+    SampleSource,
+    StoredAttackSample,
+)
 from promptshield.domain.ports import AttackSampleRepository
 from promptshield.infrastructure.db.database import Database
-from promptshield.infrastructure.db.tables import AttackSampleRow
+from promptshield.infrastructure.db.tables import AttackSampleRow, as_utc
 
 
 class SqlAttackSampleRepository(AttackSampleRepository):
@@ -63,6 +70,18 @@ class SqlAttackSampleRepository(AttackSampleRepository):
                 for row in session.scalars(statement)
             ]
 
+    def entries(self) -> list[StoredAttackSample]:
+        statement = select(AttackSampleRow).order_by(AttackSampleRow.id.desc())
+        with self._database.session() as session:
+            return [_entry(row) for row in session.scalars(statement)]
+
+    def delete(self, sample_id: int) -> None:
+        with self._database.session() as session:
+            row = session.get(AttackSampleRow, sample_id)
+            if row is None:
+                raise NotFoundError(f"Attack sample {sample_id} does not exist")
+            session.delete(row)
+
 
 def _to_blob(embedding: Embedding) -> bytes:
     return np.asarray(embedding, dtype=np.float32).tobytes()
@@ -70,6 +89,16 @@ def _to_blob(embedding: Embedding) -> bytes:
 
 def _from_blob(blob: bytes) -> Embedding:
     return tuple(np.frombuffer(blob, dtype=np.float32).tolist())
+
+
+def _entry(row: AttackSampleRow) -> StoredAttackSample:
+    return StoredAttackSample(
+        sample_id=row.id,
+        text=row.text,
+        category=row.category,
+        source=SampleSource(row.source),
+        created_at=as_utc(row.created_at),
+    )
 
 
 def _row(sample: AttackSample) -> AttackSampleRow:

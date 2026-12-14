@@ -45,6 +45,16 @@ promptshield scan-file doc.txt --document                  # retrieved content, 
 promptshield logs --limit 20 --verdict block
 ```
 
-Tier 3 (LLM judge) is enabled by `PROMPTSHIELD_LLM_PROVIDER` (`openai` for any
+## Web UI and REST API
+
+```bash
+.venv/Scripts/python.exe -m uvicorn promptshield.interfaces.asgi:app   # or: make run-web
+```
+
+Open http://127.0.0.1:8000 for the UI (Scan, Audit log, Benchmarks, Attack library,
+Policies) and http://127.0.0.1:8000/docs for the interactive API documentation.
+
+Tier 3 (LLM judge) is enabled by
+ `PROMPTSHIELD_LLM_PROVIDER` (`openai` for any
 OpenAI-compatible API such as Groq, or `ollama`) plus `PROMPTSHIELD_LLM_MODEL`.
 The classifier is enabled by `PROMPTSHIELD_CLASSIFIER_ENABLED=true`. See `.env.example`.

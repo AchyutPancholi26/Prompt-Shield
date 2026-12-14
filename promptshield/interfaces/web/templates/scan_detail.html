@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% from "_macros.html" import scan_details %}
+{% block title %}Scan {{ scan.scan_id }}{% endblock %}
+{% block content %}
+<p><a href="/scans">Audit log</a></p>
+<h1>Scan {{ scan.scan_id }}</h1>
+{{ scan_details(scan) }}
+{% endblock %}

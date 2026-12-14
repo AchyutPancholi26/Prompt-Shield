@@ -17,6 +17,10 @@ dependencies = [
     "alembic>=1.13",
     "numpy>=1.26",
     "httpx>=0.27",
+    "fastapi>=0.115",
+    "uvicorn>=0.30",
+    "jinja2>=3.1",
+    "python-multipart>=0.0.9",
 ]
 
 [project.optional-dependencies]
@@ -40,6 +44,7 @@ include = ["promptshield*"]
 
 [tool.setuptools.package-data]
 "promptshield.infrastructure.db.migrations" = ["script.py.mako"]
+"promptshield.interfaces.web" = ["templates/*.html", "static/*"]
 
 [tool.ruff]
 line-length = 100

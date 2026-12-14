@@ -175,6 +175,11 @@ class TestHeldOutAttackLibrary:
             view.texts_without_embedding()
         with pytest.raises(NotImplementedError):
             view.store_embeddings({"a": (1.0,)})
+        with pytest.raises(NotImplementedError):
+            view.entries()
+        with pytest.raises(NotImplementedError):
+            view.delete(1)
+
 
 
 def test_known_attack_type_is_used_by_lookup() -> None:

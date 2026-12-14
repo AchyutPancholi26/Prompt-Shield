@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}PromptShield{% endblock %} - PromptShield</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/htmx.min.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="topbar">
+    <nav aria-label="Main">
+      <span class="brand">PromptShield</span>
+      {% set links = [("scan", "/", "Scan"), ("scans", "/scans", "Audit log"), ("benchmarks", "/benchmarks", "Benchmarks"), ("attacks", "/attacks", "Attack library"), ("policies", "/policies", "Policies")] %}
+      {% for key, href, label in links %}
+      <a href="{{ href }}"{% if active == key %} aria-current="page"{% endif %}>{{ label }}</a>
+      {% endfor %}
+    </nav>
+  </header>
+  <main id="main">
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

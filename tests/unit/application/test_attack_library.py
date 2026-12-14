@@ -1,7 +1,13 @@
 from collections.abc import Iterable, Mapping
 
 from promptshield.application.attack_library import AttackLibrary, ImportReport
-from promptshield.domain.models import AttackSample, Embedding, KnownAttack, SampleSource
+from promptshield.domain.models import (
+    AttackSample,
+    Embedding,
+    KnownAttack,
+    SampleSource,
+    StoredAttackSample,
+)
 from promptshield.domain.ports import AttackSampleRepository
 from tests.fakes import FakeEmbeddingProvider, OfflineEmbeddingProvider
 
@@ -26,6 +32,12 @@ class InMemoryAttackSamples(AttackSampleRepository):
 
     def samples(self) -> list[AttackSample]:
         return [AttackSample(text, "override", SampleSource.SEED) for text in self.embeddings]
+
+    def entries(self) -> list[StoredAttackSample]:
+        raise NotImplementedError
+
+    def delete(self, sample_id: int) -> None:
+        raise NotImplementedError
 
 
 def _samples(*texts: str) -> list[AttackSample]:

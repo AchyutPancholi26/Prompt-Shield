@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% from "_macros.html" import metrics_cells %}
+{% block title %}Benchmarks{% endblock %}
+{% block content %}
+<h1>Benchmarks</h1>
+{% if error %}<p class="message message-error" role="alert">{{ error }}</p>{% endif %}
+<form method="post" action="/benchmarks">
+  <button type="submit">Run benchmark</button>
+</form>
+<table>
+  <thead>
+    <tr><th scope="col">Run</th><th scope="col">Time (UTC)</th><th scope="col" class="num">Precision</th><th scope="col" class="num">Recall</th><th scope="col" class="num">FPR</th><th scope="col" class="num">F1</th><th scope="col" class="num">Latency (ms)</th></tr>
+  </thead>
+  <tbody>
+    {% for run in runs %}
+    <tr>
+      <td><a href="/benchmarks/{{ run.run_id }}">{{ run.run_id }}</a></td>
+      <td>{{ run.started_at.strftime("%Y-%m-%d %H:%M:%S") }}</td>
+      {{ metrics_cells(run.metrics) }}
+      <td class="num">{{ "%.1f" | format(run.average_latency_ms) }}</td>
+    </tr>
+    {% else %}
+    <tr><td colspan="7">No benchmark runs yet.</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

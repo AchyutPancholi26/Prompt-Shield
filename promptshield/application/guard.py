@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+from dataclasses import replace
 
 from promptshield.application.policy_enforcer import Enforcer
 from promptshield.application.scan_pipeline import ScanAnalysis, ScanPipeline
@@ -55,5 +56,4 @@ class Guard:
             total_latency_ms=stopwatch.elapsed_ms(),
             sanitized_text=decision.sanitized_text,
         )
-        self._scans.add(result)
-        return result
+        return replace(result, scan_id=self._scans.add(result))

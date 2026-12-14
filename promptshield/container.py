@@ -161,6 +161,15 @@ class Container:
     def attack_library(self) -> AttackLibrary:
         return AttackLibrary(self._attack_samples, self._embedder)
 
+    @property
+    def attack_samples(self) -> AttackSampleRepository:
+        return self._attack_samples
+
+    @property
+    def policy_document(self) -> str:
+        """The active policy YAML exactly as written, for read-only display."""
+        return self._settings.policy_path.read_text(encoding="utf-8")
+
     @cached_property
     def dataset_reader(self) -> JsonlDatasetReader:
         return JsonlDatasetReader()

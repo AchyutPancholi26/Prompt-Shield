@@ -8,7 +8,13 @@ from promptshield.application.red_team import RedTeam
 from promptshield.application.scan_pipeline import DetectorTiers, ScanPipeline
 from promptshield.application.score_aggregator import ScoreAggregator
 from promptshield.domain.errors import InvalidValueError
-from promptshield.domain.models import AttackSample, Embedding, KnownAttack, SampleSource
+from promptshield.domain.models import (
+    AttackSample,
+    Embedding,
+    KnownAttack,
+    SampleSource,
+    StoredAttackSample,
+)
 from promptshield.domain.policy import PolicyEngine, PolicyProfile, ScoreThresholds, TierThresholds
 from promptshield.domain.ports import AttackSampleRepository
 from tests.fakes import FakeLLMProvider, PassThroughNormalizer, SpanDetector
@@ -37,6 +43,12 @@ class InMemoryAttacks(AttackSampleRepository):
 
     def samples(self) -> list[AttackSample]:
         return list(self.stored)
+
+    def entries(self) -> list[StoredAttackSample]:
+        raise NotImplementedError
+
+    def delete(self, sample_id: int) -> None:
+        raise NotImplementedError
 
 
 class FixedMutation(MutationStrategy):

@@ -1,0 +1,8 @@
+{% from "_macros.html" import scan_details %}
+{% if error %}
+<p class="message message-error" role="alert">{{ error }}</p>
+{% else %}
+<h2>Result</h2>
+{{ scan_details(scan) }}
+{% if scan.scan_id %}<p><a href="/scans/{{ scan.scan_id }}">Open scan {{ scan.scan_id }} in the audit log</a></p>{% endif %}
+{% endif %}
