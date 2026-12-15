@@ -6,9 +6,8 @@ import re
 from collections.abc import Sequence
 
 import numpy as np
-import numpy.typing as npt
 
-from promptshield.detectors.similarity_detector import chunk_words
+from promptshield.detectors.embedding_math import chunk_words, linear_score, unit_rows
 from promptshield.domain.detectors import Detector
 from promptshield.domain.errors import DetectorError, ProviderUnavailableError
 from promptshield.domain.models import (
@@ -23,13 +22,12 @@ from promptshield.domain.ports import EmbeddingProvider, SystemPromptSource
 
 # Eight consecutive shared words are very unlikely by chance and cheap to check exactly.
 VERBATIM_MIN_WORDS = 8
-# Uncalibrated starting point for paraphrased leaks; tune with the Phase 6 benchmark.
+# Uncalibrated starting point for paraphrased leaks: the benchmark measures input
+# detectors only, so no output data exists to tune these against.
 LEAK_FLOOR = 0.60
 LEAK_CEILING = 0.85
 
 _WORD = re.compile(r"\w+")
-
-FloatMatrix = npt.NDArray[np.float32]
 
 
 class PromptLeakDetector(Detector):
@@ -87,8 +85,7 @@ def verbatim_leaks(output: str, prompt: str) -> tuple[tuple[Span, ...], int]:
 
 
 def leak_score(similarity: float) -> float:
-    scaled = (similarity - LEAK_FLOOR) / (LEAK_CEILING - LEAK_FLOOR)
-    return min(max(scaled, 0.0), 1.0)
+    return linear_score(similarity, LEAK_FLOOR, LEAK_CEILING)
 
 
 def _word_ngrams(words: list[str]) -> set[tuple[str, ...]]:
@@ -111,11 +108,5 @@ def _runs_to_spans(words: Sequence[re.Match[str]], indices: list[int]) -> tuple[
 
 
 def _max_cosine(left: Sequence[Embedding], right: Sequence[Embedding]) -> float:
-    similarities = _unit_rows(left) @ _unit_rows(right).T
+    similarities = unit_rows(left) @ unit_rows(right).T
     return float(np.max(similarities))
-
-
-def _unit_rows(embeddings: Sequence[Embedding]) -> FloatMatrix:
-    matrix = np.array(embeddings, dtype=np.float32)
-    norms = np.linalg.norm(matrix, axis=1, keepdims=True)
-    return (matrix / np.maximum(norms, np.finfo(np.float32).tiny)).astype(np.float32)

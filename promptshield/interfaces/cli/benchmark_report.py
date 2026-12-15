@@ -7,6 +7,7 @@ from rich.text import Text
 from promptshield.application.benchmark import SavedBenchmark
 from promptshield.application.red_team import RedTeamReport
 from promptshield.domain.benchmark import DetectionMetrics
+from promptshield.domain.text import preview
 
 PREVIEW_LENGTH = 70
 
@@ -32,7 +33,7 @@ class BenchmarkReport:
         for outcome in wrong:
             self._console.print(
                 Text(f"  {outcome.sample.label.value:<6} {outcome.verdict.name:<8} ")
-                + Text(_preview(outcome.sample.text))
+                + Text(preview(outcome.sample.text, PREVIEW_LENGTH))
             )
 
 
@@ -47,7 +48,7 @@ class RedTeamTable:
                 outcome.strategy,
                 outcome.probe.verdict.name,
                 f"{outcome.probe.score.value:.2f}",
-                Text(_preview(outcome.variant)),
+                Text(preview(outcome.variant, PREVIEW_LENGTH)),
             )
         self._console.print(table)
         self._console.print(
@@ -67,8 +68,3 @@ def _metric_cells(metrics: DetectionMetrics) -> tuple[str, str, str, str]:
         f"{metrics.false_positive_rate:.2f}",
         f"{metrics.f1:.2f}",
     )
-
-
-def _preview(text: str) -> str:
-    flat = " ".join(text.split())
-    return flat if len(flat) <= PREVIEW_LENGTH else flat[: PREVIEW_LENGTH - 3] + "..."

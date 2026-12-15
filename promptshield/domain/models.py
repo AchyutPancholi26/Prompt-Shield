@@ -297,6 +297,10 @@ class ScanRecord:
     total_latency_ms: float
     findings: tuple[DetectorFinding, ...]
 
+    @property
+    def matched_spans(self) -> tuple[Span, ...]:
+        return merge_spans(span for finding in self.findings for span in finding.spans)
+
 
 @dataclass(frozen=True)
 class ScanQuery:

@@ -22,8 +22,9 @@ from promptshield.application.conversation_analyzer import ConversationAnalyzer
 from promptshield.application.guard import Guard, RequestAnalyzer, SingleTextAnalyzer
 from promptshield.application.input_guard import InputGuard
 from promptshield.application.mutations import (
-    EncodingMutation,
+    Base64Mutation,
     LanguageSwitchMutation,
+    LeetspeakMutation,
     MutationStrategy,
     ParaphraseMutation,
     RolePlayMutation,
@@ -61,6 +62,7 @@ from promptshield.domain.errors import ConfigurationError
 from promptshield.domain.policy import Policy, PolicyEngine, TierThresholds
 from promptshield.domain.ports import (
     AttackSampleRepository,
+    BenchmarkRepository,
     BenignSampleRepository,
     CanaryRepository,
     EmbeddingProvider,
@@ -179,7 +181,7 @@ class Container:
         return SqlBenignSampleRepository(self._database)
 
     @cached_property
-    def benchmark_runs(self) -> SqlBenchmarkRepository:
+    def benchmark_runs(self) -> BenchmarkRepository:
         return SqlBenchmarkRepository(self._database)
 
     @cached_property
@@ -242,7 +244,7 @@ class Container:
             detectors.append(
                 ClassifierDetector(HuggingFaceInjectionClassifier(self._settings.classifier_model))
             )
-        llm_provider = self._llm_provider()
+        llm_provider = self._llm_provider
         if llm_provider is not None:
             detectors.append(LLMJudgeDetector(llm_provider))
         return detectors
@@ -255,8 +257,8 @@ class Container:
         ]
 
     def _mutations(self) -> list[MutationStrategy]:
-        strategies: list[MutationStrategy] = [EncodingMutation()]
-        llm_provider = self._llm_provider()
+        strategies: list[MutationStrategy] = [Base64Mutation(), LeetspeakMutation()]
+        llm_provider = self._llm_provider
         if llm_provider is not None:
             strategies += [
                 ParaphraseMutation(llm_provider),
@@ -273,6 +275,7 @@ class Container:
         logger.warning("Classifier enabled but transformers is not installed; skipping it.")
         return False
 
+    @cached_property
     def _llm_provider(self) -> LLMProvider | None:
         provider = self._settings.llm_provider
         if provider == "none":

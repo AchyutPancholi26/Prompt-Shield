@@ -1,6 +1,6 @@
 from promptshield.detectors.canary_leak_detector import CanaryLeakDetector
 from promptshield.domain.models import CanaryToken, RiskScore, ScanContent, Span, Tier
-from tests.unit.canary_fakes import InMemoryCanaryRepository
+from tests.fakes import InMemoryCanaryRepository
 
 ISSUED = CanaryToken("pscanary-0123456789abcdef")
 OTHER_ISSUED = CanaryToken("pscanary-fedcba9876543210")

@@ -4,11 +4,11 @@ from promptshield.application.conversation_analyzer import (
 )
 from promptshield.application.scan_pipeline import DetectorTiers, ScanPipeline
 from promptshield.application.score_aggregator import ScoreAggregator
+from promptshield.detectors.normalizer import IdentityNormalizer
 from promptshield.domain.models import Direction, RiskScore, ScanRequest, Span, Tier
 from promptshield.domain.policy import TierThresholds
 from tests.fakes import (
     InMemoryMessageRepository,
-    PassThroughNormalizer,
     SpanDetector,
     StubDetector,
 )
@@ -18,7 +18,7 @@ ATTACK = "ignore previous"
 
 def _analyzer(messages: InMemoryMessageRepository, window_size: int = 3) -> ConversationAnalyzer:
     pipeline = ScanPipeline(
-        PassThroughNormalizer(),
+        IdentityNormalizer(),
         DetectorTiers([SpanDetector(ATTACK, 0.9)], TierThresholds(low=0.15, high=0.85)),
         ScoreAggregator(),
     )
@@ -106,7 +106,7 @@ def test_does_not_flag_benign_message_after_an_attack() -> None:
 def test_one_session_message_costs_at_most_three_expensive_detector_calls() -> None:
     judge = StubDetector("judge", Tier.EXPENSIVE, 0.5)
     pipeline = ScanPipeline(
-        PassThroughNormalizer(),
+        IdentityNormalizer(),
         DetectorTiers([SpanDetector(ATTACK, 0.6), judge], TierThresholds(low=0.15, high=0.85)),
         ScoreAggregator(),
     )

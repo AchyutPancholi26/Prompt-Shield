@@ -5,6 +5,7 @@ from rich.table import Table
 from rich.text import Text
 
 from promptshield.domain.models import ScanRecord
+from promptshield.domain.text import preview
 from promptshield.interfaces.cli.scan_report import VERDICT_STYLES
 
 PREVIEW_LENGTH = 60
@@ -30,11 +31,6 @@ class LogReport:
                 record.direction.value,
                 Text(record.verdict.name, VERDICT_STYLES[record.verdict]),
                 f"{record.score.value:.2f}",
-                Text(_preview(record.original_text)),
+                Text(preview(record.original_text, PREVIEW_LENGTH)),
             )
         self._console.print(table)
-
-
-def _preview(text: str) -> str:
-    flat = " ".join(text.split())
-    return flat if len(flat) <= PREVIEW_LENGTH else flat[: PREVIEW_LENGTH - 3] + "..."

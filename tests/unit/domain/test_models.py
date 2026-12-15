@@ -1,3 +1,5 @@
+from datetime import UTC, datetime
+
 import pytest
 
 from promptshield.domain.errors import InvalidValueError
@@ -10,6 +12,7 @@ from promptshield.domain.models import (
     SampleSource,
     ScanContent,
     ScanQuery,
+    ScanRecord,
     ScanRequest,
     ScanResult,
     Span,
@@ -210,3 +213,26 @@ class TestCanaryToken:
 def test_scan_query_rejects_negative_offset() -> None:
     with pytest.raises(InvalidValueError):
         ScanQuery(offset=-1)
+
+
+def test_scan_record_merges_spans_of_all_findings() -> None:
+    findings = (
+        DetectorFinding("rules", RiskScore(0.9), "a", spans=(Span(0, 4), Span(10, 12))),
+        DetectorFinding("pii", RiskScore(1.0), "b", spans=(Span(3, 6),)),
+    )
+    record = ScanRecord(
+        scan_id=1,
+        created_at=datetime(2026, 1, 1, tzinfo=UTC),
+        session_id=None,
+        direction=Direction.INPUT,
+        original_text="x" * 20,
+        normalized_text="x" * 20,
+        score=RiskScore(1.0),
+        verdict=Verdict.BLOCK,
+        policy_profile="default",
+        tiers_run=(Tier.FAST,),
+        total_latency_ms=1.0,
+        findings=findings,
+    )
+
+    assert record.matched_spans == (Span(0, 6), Span(10, 12))

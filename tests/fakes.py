@@ -1,36 +1,42 @@
 """Test doubles shared by unit tests. No I/O, no network, fully deterministic."""
 
-from collections.abc import Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from datetime import UTC, datetime
 
+from promptshield.domain.benchmark import (
+    BenchmarkDetail,
+    BenchmarkRun,
+    BenchmarkSummary,
+    BenignSample,
+)
 from promptshield.domain.detectors import Detector
 from promptshield.domain.errors import DetectorError, ProviderUnavailableError
 from promptshield.domain.models import (
+    AttackSample,
+    CanaryToken,
     ChatPrompt,
     DetectorFinding,
     Embedding,
+    KnownAttack,
     RiskScore,
     ScanContent,
     ScanQuery,
     ScanRecord,
     ScanResult,
     Span,
+    StoredAttackSample,
     Tier,
 )
 from promptshield.domain.ports import (
+    AttackSampleRepository,
+    BenchmarkRepository,
+    BenignSampleRepository,
+    CanaryRepository,
     EmbeddingProvider,
     LLMProvider,
     MessageRepository,
     ScanRepository,
-    TextNormalizer,
 )
-
-
-class PassThroughNormalizer(TextNormalizer):
-    """Leaves text unchanged, so tests can reason about exact positions."""
-
-    def normalize(self, text: str) -> ScanContent:
-        return ScanContent.unnormalized(text)
 
 
 class StubDetector(Detector):
@@ -176,3 +182,82 @@ def _record_of(result: ScanResult, scan_id: int) -> ScanRecord:
         total_latency_ms=result.total_latency_ms,
         findings=result.findings,
     )
+
+
+class InMemoryAttackSamples(AttackSampleRepository):
+    """Keeps attack samples (with source and category) and their embeddings in memory."""
+
+    def __init__(self, *samples: AttackSample) -> None:
+        self.stored: list[AttackSample] = list(samples)
+        self.embeddings: dict[str, Embedding] = {}
+
+    def add_new(self, samples: Iterable[AttackSample]) -> int:
+        known = {sample.text for sample in self.stored}
+        added = 0
+        for sample in samples:
+            if sample.text not in known:
+                self.stored.append(sample)
+                known.add(sample.text)
+                added += 1
+        return added
+
+    def texts_without_embedding(self) -> list[str]:
+        return [sample.text for sample in self.stored if sample.text not in self.embeddings]
+
+    def store_embeddings(self, embeddings: Mapping[str, Embedding]) -> None:
+        self.embeddings.update(embeddings)
+
+    def known_attacks(self) -> list[KnownAttack]:
+        return [KnownAttack(text, embedding) for text, embedding in self.embeddings.items()]
+
+    def samples(self) -> list[AttackSample]:
+        return list(self.stored)
+
+    def entries(self) -> list[StoredAttackSample]:
+        raise NotImplementedError
+
+    def delete(self, sample_id: int) -> None:
+        raise NotImplementedError
+
+
+class InMemoryBenign(BenignSampleRepository):
+    def __init__(self, texts: Iterable[str] = ()) -> None:
+        self._samples = [BenignSample(text, "general") for text in texts]
+
+    def add_new(self, samples: Iterable[BenignSample]) -> int:
+        raise NotImplementedError
+
+    def samples(self) -> list[BenignSample]:
+        return list(self._samples)
+
+
+class InMemoryBenchmarkRuns(BenchmarkRepository):
+    def __init__(self) -> None:
+        self.runs: list[BenchmarkRun] = []
+
+    def add(self, run: BenchmarkRun) -> int:
+        self.runs.append(run)
+        return len(self.runs)
+
+    def recent(self, limit: int) -> list[BenchmarkSummary]:
+        raise NotImplementedError
+
+    def get(self, run_id: int) -> BenchmarkDetail:
+        raise NotImplementedError
+
+
+class InMemoryCanaryRepository(CanaryRepository):
+    def __init__(self) -> None:
+        self.tokens: dict[str, CanaryToken] = {}
+        self.known_queries = 0
+
+    def add(self, session_id: str, token: CanaryToken) -> None:
+        self.tokens[session_id] = token
+
+    def token_for(self, session_id: str) -> CanaryToken | None:
+        return self.tokens.get(session_id)
+
+    def known(self, candidates: Iterable[str]) -> set[str]:
+        self.known_queries += 1
+        issued = {token.value for token in self.tokens.values()}
+        return set(candidates) & issued
