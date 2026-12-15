@@ -95,7 +95,7 @@ class PIIDetector(Detector):
         return Tier.FAST
 
     def detect(self, content: ScanContent) -> DetectorFinding:
-        matches = find_pii(content.original)
+        matches = _find_pii(content.original)
         if not matches:
             return DetectorFinding.clean(self.name)
         return DetectorFinding(
@@ -106,7 +106,7 @@ class PIIDetector(Detector):
         )
 
 
-def find_pii(text: str) -> list[_PiiMatch]:
+def _find_pii(text: str) -> list[_PiiMatch]:
     found: list[_PiiMatch] = []
     for kind in PII_KINDS:
         for match in kind.pattern.finditer(text):

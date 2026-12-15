@@ -61,3 +61,11 @@ def test_allows_when_nothing_matched() -> None:
 
 def test_reports_the_profile_it_enforces() -> None:
     assert _enforcer().profile_name == "default"
+
+
+def test_sanitizes_whole_response_when_a_sanitize_on_finding_has_no_location() -> None:
+    spanless = DetectorFinding("pii", RiskScore(1.0), "found PII somewhere")
+
+    decision = _enforcer().decide(TEXT, _analysis(spanless))
+
+    assert decision.sanitized_text == REDACTION_MARKER

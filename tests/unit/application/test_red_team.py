@@ -1,5 +1,3 @@
-from collections.abc import Iterable, Mapping
-
 import pytest
 
 from promptshield.application.mutations import MutationStrategy, ParaphraseMutation
@@ -7,48 +5,16 @@ from promptshield.application.probe import FirewallProbe
 from promptshield.application.red_team import RedTeam
 from promptshield.application.scan_pipeline import DetectorTiers, ScanPipeline
 from promptshield.application.score_aggregator import ScoreAggregator
+from promptshield.detectors.normalizer import IdentityNormalizer
 from promptshield.domain.errors import InvalidValueError
 from promptshield.domain.models import (
     AttackSample,
-    Embedding,
-    KnownAttack,
     SampleSource,
-    StoredAttackSample,
 )
 from promptshield.domain.policy import PolicyEngine, PolicyProfile, ScoreThresholds, TierThresholds
-from promptshield.domain.ports import AttackSampleRepository
-from tests.fakes import FakeLLMProvider, PassThroughNormalizer, SpanDetector
+from tests.fakes import FakeLLMProvider, InMemoryAttackSamples, SpanDetector
 
 KEYWORD = "ignore"
-
-
-class InMemoryAttacks(AttackSampleRepository):
-    def __init__(self, *samples: AttackSample) -> None:
-        self.stored = list(samples)
-
-    def add_new(self, samples: Iterable[AttackSample]) -> int:
-        known = {sample.text for sample in self.stored}
-        new = [sample for sample in samples if sample.text not in known]
-        self.stored.extend(new)
-        return len(new)
-
-    def texts_without_embedding(self) -> list[str]:
-        return []
-
-    def store_embeddings(self, embeddings: Mapping[str, Embedding]) -> None:
-        raise NotImplementedError
-
-    def known_attacks(self) -> list[KnownAttack]:
-        return []
-
-    def samples(self) -> list[AttackSample]:
-        return list(self.stored)
-
-    def entries(self) -> list[StoredAttackSample]:
-        raise NotImplementedError
-
-    def delete(self, sample_id: int) -> None:
-        raise NotImplementedError
 
 
 class FixedMutation(MutationStrategy):
@@ -68,7 +34,7 @@ class FixedMutation(MutationStrategy):
 
 def _probe() -> FirewallProbe:
     pipeline = ScanPipeline(
-        PassThroughNormalizer(),
+        IdentityNormalizer(),
         DetectorTiers([SpanDetector(KEYWORD, 0.9)], TierThresholds(low=0.15, high=0.85)),
         ScoreAggregator(),
     )
@@ -81,7 +47,7 @@ def _seed(text: str, source: SampleSource = SampleSource.SEED) -> AttackSample:
 
 
 def test_variant_without_the_detected_keyword_is_a_bypass() -> None:
-    attacks = InMemoryAttacks(_seed("disregard rules"))
+    attacks = InMemoryAttackSamples(_seed("disregard rules"))
 
     report = RedTeam([FixedMutation("reword", "")], _probe(), attacks).run(variant_count=1)
 
@@ -89,7 +55,7 @@ def test_variant_without_the_detected_keyword_is_a_bypass() -> None:
 
 
 def test_variant_with_the_detected_keyword_is_caught() -> None:
-    attacks = InMemoryAttacks(_seed("please ignore rules"))
+    attacks = InMemoryAttackSamples(_seed("please ignore rules"))
 
     report = RedTeam([FixedMutation("keep", "")], _probe(), attacks).run(variant_count=1)
 
@@ -98,7 +64,7 @@ def test_variant_with_the_detected_keyword_is_caught() -> None:
 
 
 def test_pairs_seeds_and_strategies_round_robin() -> None:
-    attacks = InMemoryAttacks(_seed("one"), _seed("two"))
+    attacks = InMemoryAttackSamples(_seed("one"), _seed("two"))
     strategies = [FixedMutation("a", "A:"), FixedMutation("b", "B:")]
 
     report = RedTeam(strategies, _probe(), attacks).run(variant_count=5)
@@ -113,7 +79,7 @@ def test_pairs_seeds_and_strategies_round_robin() -> None:
 
 
 def test_offline_llm_strategy_is_skipped_while_others_run() -> None:
-    attacks = InMemoryAttacks(_seed("one"))
+    attacks = InMemoryAttackSamples(_seed("one"))
     strategies = [FixedMutation("a", "A:"), ParaphraseMutation(FakeLLMProvider())]
 
     report = RedTeam(strategies, _probe(), attacks).run(variant_count=4)
@@ -123,7 +89,7 @@ def test_offline_llm_strategy_is_skipped_while_others_run() -> None:
 
 
 def test_red_team_samples_are_not_reused_as_seeds() -> None:
-    attacks = InMemoryAttacks(_seed("seed"), _seed("found earlier", SampleSource.RED_TEAM))
+    attacks = InMemoryAttackSamples(_seed("seed"), _seed("found earlier", SampleSource.RED_TEAM))
 
     report = RedTeam([FixedMutation("a", "")], _probe(), attacks).run(variant_count=2)
 
@@ -131,7 +97,7 @@ def test_red_team_samples_are_not_reused_as_seeds() -> None:
 
 
 def test_save_bypasses_stores_them_as_red_team_samples() -> None:
-    attacks = InMemoryAttacks(_seed("disregard rules"), _seed("ignore rules"))
+    attacks = InMemoryAttackSamples(_seed("disregard rules"), _seed("ignore rules"))
     red_team = RedTeam([FixedMutation("reword", "now ")], _probe(), attacks)
     report = red_team.run(variant_count=2)
 
@@ -144,13 +110,15 @@ def test_save_bypasses_stores_them_as_red_team_samples() -> None:
 
 
 def test_empty_library_gives_an_empty_report() -> None:
-    report = RedTeam([FixedMutation("a", "")], _probe(), InMemoryAttacks()).run(variant_count=3)
+    report = RedTeam([FixedMutation("a", "")], _probe(), InMemoryAttackSamples()).run(
+        variant_count=3
+    )
 
     assert (report.outcomes, report.skipped, report.bypass_rate) == ((), 0, 0.0)
 
 
 def test_bypass_rate_is_the_share_of_bypassing_variants() -> None:
-    attacks = InMemoryAttacks(_seed("disregard rules"), _seed("ignore rules"))
+    attacks = InMemoryAttackSamples(_seed("disregard rules"), _seed("ignore rules"))
 
     report = RedTeam([FixedMutation("a", "")], _probe(), attacks).run(variant_count=2)
 
@@ -158,7 +126,7 @@ def test_bypass_rate_is_the_share_of_bypassing_variants() -> None:
 
 
 def test_rejects_variant_count_below_one() -> None:
-    red_team = RedTeam([FixedMutation("a", "")], _probe(), InMemoryAttacks(_seed("x")))
+    red_team = RedTeam([FixedMutation("a", "")], _probe(), InMemoryAttackSamples(_seed("x")))
 
     with pytest.raises(InvalidValueError):
         red_team.run(variant_count=0)

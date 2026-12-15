@@ -1,43 +1,9 @@
-from collections.abc import Iterable, Mapping
-
 from promptshield.application.attack_library import AttackLibrary, ImportReport
 from promptshield.domain.models import (
     AttackSample,
-    Embedding,
-    KnownAttack,
     SampleSource,
-    StoredAttackSample,
 )
-from promptshield.domain.ports import AttackSampleRepository
-from tests.fakes import FakeEmbeddingProvider, OfflineEmbeddingProvider
-
-
-class InMemoryAttackSamples(AttackSampleRepository):
-    def __init__(self) -> None:
-        self.embeddings: dict[str, Embedding | None] = {}
-
-    def add_new(self, samples: Iterable[AttackSample]) -> int:
-        new = {s.text for s in samples} - self.embeddings.keys()
-        self.embeddings.update(dict.fromkeys(new))
-        return len(new)
-
-    def texts_without_embedding(self) -> list[str]:
-        return [text for text, embedding in self.embeddings.items() if embedding is None]
-
-    def store_embeddings(self, embeddings: Mapping[str, Embedding]) -> None:
-        self.embeddings.update(embeddings)
-
-    def known_attacks(self) -> list[KnownAttack]:
-        return [KnownAttack(t, e) for t, e in self.embeddings.items() if e is not None]
-
-    def samples(self) -> list[AttackSample]:
-        return [AttackSample(text, "override", SampleSource.SEED) for text in self.embeddings]
-
-    def entries(self) -> list[StoredAttackSample]:
-        raise NotImplementedError
-
-    def delete(self, sample_id: int) -> None:
-        raise NotImplementedError
+from tests.fakes import FakeEmbeddingProvider, InMemoryAttackSamples, OfflineEmbeddingProvider
 
 
 def _samples(*texts: str) -> list[AttackSample]:

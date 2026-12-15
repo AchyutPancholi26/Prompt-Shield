@@ -4,6 +4,7 @@ from promptshield.application.policy_enforcer import OutputPolicyEnforcer
 from promptshield.application.sanitizer import REDACTION_MARKER, RedactionSanitizer
 from promptshield.application.scan_pipeline import DetectorTiers, ScanPipeline
 from promptshield.application.score_aggregator import ScoreAggregator
+from promptshield.detectors.normalizer import IdentityNormalizer
 from promptshield.domain.models import Direction, Verdict
 from promptshield.domain.policy import (
     OutputRules,
@@ -12,14 +13,14 @@ from promptshield.domain.policy import (
     ScoreThresholds,
     TierThresholds,
 )
-from tests.fakes import InMemoryScanRepository, PassThroughNormalizer, SpanDetector
+from tests.fakes import InMemoryScanRepository, SpanDetector
 
 RULES = OutputRules(sanitize_on=frozenset({"keyword"}))
 
 
 def _guard(scans: InMemoryScanRepository) -> OutputGuard:
     pipeline = ScanPipeline(
-        PassThroughNormalizer(),
+        IdentityNormalizer(),
         DetectorTiers([SpanDetector("555-0100", 1.0)], TierThresholds(low=0.0, high=1.0)),
         ScoreAggregator(),
     )

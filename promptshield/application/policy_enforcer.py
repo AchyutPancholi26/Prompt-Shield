@@ -87,10 +87,16 @@ class OutputPolicyEnforcer(Enforcer):
         verdict = self._policy_engine.decide_output(finding.detector_name for finding in matched)
         if verdict is not Verdict.SANITIZE:
             return Decision(verdict)
-        spans = [
-            span
-            for finding in matched
-            if self._policy_engine.sanitizes_output_of(finding.detector_name)
-            for span in finding.spans
+        sanitized_on = [
+            f for f in matched if self._policy_engine.sanitizes_output_of(f.detector_name)
         ]
-        return Decision(verdict, self._sanitizer.sanitize(text, spans))
+        return Decision(
+            verdict, self._sanitizer.sanitize(text, _spans_or_whole(text, sanitized_on))
+        )
+
+
+def _spans_or_whole(text: str, findings: Sequence[DetectorFinding]) -> list[Span]:
+    """Spans to sanitise; the whole text when a finding cannot locate its risk."""
+    if any(not finding.spans for finding in findings):
+        return [Span(0, len(text))]
+    return [span for finding in findings for span in finding.spans]

@@ -9,6 +9,7 @@ from sqlalchemy import select
 from promptshield.domain.benchmark import BenignSample
 from promptshield.domain.ports import BenignSampleRepository
 from promptshield.infrastructure.db.database import Database
+from promptshield.infrastructure.db.dedupe import stored_texts
 from promptshield.infrastructure.db.tables import BenignSampleRow
 
 
@@ -18,13 +19,8 @@ class SqlBenignSampleRepository(BenignSampleRepository):
 
     def add_new(self, samples: Iterable[BenignSample]) -> int:
         by_text = {sample.text: sample for sample in samples}
-        # shortcut: one IN query over all texts; batch it if imports grow past ~30k samples.
         with self._database.session() as session:
-            stored = set(
-                session.scalars(
-                    select(BenignSampleRow.text).where(BenignSampleRow.text.in_(by_text))
-                )
-            )
+            stored = stored_texts(session, BenignSampleRow.text, by_text.keys())
             new_rows = [
                 BenignSampleRow(text=text, category=sample.category)
                 for text, sample in by_text.items()

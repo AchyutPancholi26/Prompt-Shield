@@ -16,6 +16,7 @@ from promptshield.domain.models import (
     Span,
     merge_spans,
 )
+from promptshield.domain.text import preview as text_preview
 
 PREVIEW_LENGTH = 80
 
@@ -67,7 +68,6 @@ class ScanView:
 
     @classmethod
     def from_record(cls, record: ScanRecord) -> ScanView:
-        spans = (span for finding in record.findings for span in finding.spans)
         return cls(
             scan_id=record.scan_id,
             created_at=record.created_at,
@@ -78,7 +78,7 @@ class ScanView:
             policy_profile=record.policy_profile,
             tiers_run=_tiers(record.tiers_run),
             total_latency_ms=record.total_latency_ms,
-            segments=highlight(record.original_text, spans),
+            segments=highlight(record.original_text, record.matched_spans),
             normalized_text=record.normalized_text,
             findings=record.findings,
         )
@@ -100,8 +100,7 @@ def highlight(text: str, spans: Iterable[Span]) -> tuple[TextSegment, ...]:
 
 
 def preview(text: str, length: int = PREVIEW_LENGTH) -> str:
-    flat = " ".join(text.split())
-    return flat if len(flat) <= length else flat[: length - 3] + "..."
+    return text_preview(text, length)
 
 
 def page_link(filters: dict[str, str], page: int) -> str:

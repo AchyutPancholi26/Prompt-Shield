@@ -215,12 +215,13 @@ def test_benchmark_explains_missing_datasets() -> None:
     assert "import both datasets" in outcome.output
 
 
-def test_redteam_runs_offline_with_encoding_mutation_and_saves_bypasses() -> None:
+def test_redteam_runs_offline_with_encoding_mutations_and_saves_bypasses() -> None:
     _import_datasets()
 
     outcome = runner.invoke(app, ["redteam", "--variants", "4", "--save-bypasses"])
 
     assert outcome.exit_code == 0
-    assert "encoding" in outcome.output
+    assert "base64" in outcome.output
+    assert "leetspeak" in outcome.output
     assert "Bypasses:" in outcome.output
     assert "Saved" in outcome.output

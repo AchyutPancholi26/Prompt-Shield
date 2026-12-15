@@ -2,17 +2,18 @@ from collections.abc import Sequence
 
 from promptshield.application.scan_pipeline import DetectorTiers, ScanPipeline
 from promptshield.application.score_aggregator import ScoreAggregator
+from promptshield.detectors.normalizer import IdentityNormalizer
 from promptshield.domain.detectors import Detector
 from promptshield.domain.models import RiskScore, Tier
 from promptshield.domain.policy import TierThresholds
-from tests.fakes import FailingDetector, PassThroughNormalizer, StubDetector
+from tests.fakes import FailingDetector, StubDetector
 
 TIER_THRESHOLDS = TierThresholds(low=0.15, high=0.85)
 
 
 def _pipeline(detectors: Sequence[Detector]) -> ScanPipeline:
     return ScanPipeline(
-        PassThroughNormalizer(), DetectorTiers(detectors, TIER_THRESHOLDS), ScoreAggregator()
+        IdentityNormalizer(), DetectorTiers(detectors, TIER_THRESHOLDS), ScoreAggregator()
     )
 
 

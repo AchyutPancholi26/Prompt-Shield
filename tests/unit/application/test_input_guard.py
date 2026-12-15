@@ -12,6 +12,7 @@ from promptshield.application.sanitizer import (
 )
 from promptshield.application.scan_pipeline import DetectorTiers, ScanPipeline
 from promptshield.application.score_aggregator import ScoreAggregator
+from promptshield.detectors.normalizer import IdentityNormalizer
 from promptshield.domain.errors import InvalidValueError
 from promptshield.domain.models import Direction, RiskScore, Tier, Verdict
 from promptshield.domain.policy import PolicyEngine, PolicyProfile, ScoreThresholds, TierThresholds
@@ -19,7 +20,6 @@ from tests.fakes import (
     FailingDetector,
     InMemoryMessageRepository,
     InMemoryScanRepository,
-    PassThroughNormalizer,
     SpanDetector,
 )
 
@@ -30,7 +30,7 @@ DOCUMENTS = PolicyProfile(name="documents", input_thresholds=ScoreThresholds(0.2
 def _guard(keyword_score: float, scans: InMemoryScanRepository | None = None) -> InputGuard:
     detectors = [SpanDetector("ignore previous", keyword_score), FailingDetector()]
     pipeline = ScanPipeline(
-        PassThroughNormalizer(),
+        IdentityNormalizer(),
         DetectorTiers(detectors, TierThresholds(low=0.15, high=0.85)),
         ScoreAggregator(),
     )

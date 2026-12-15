@@ -1,5 +1,5 @@
 from promptshield.application.canary_service import CanaryService
-from tests.unit.canary_fakes import InMemoryCanaryRepository
+from tests.fakes import InMemoryCanaryRepository
 
 
 def test_returns_the_same_token_for_the_same_session() -> None:
