@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from sqlalchemy import Select, select
+from sqlalchemy import Select, func, select
 from sqlalchemy.orm import selectinload
 
 from promptshield.domain.errors import NotFoundError
@@ -50,6 +50,12 @@ class SqlScanRepository(ScanRepository):
             if row is None:
                 raise NotFoundError(f"Scan {scan_id} does not exist")
             return _scan_record(row)
+
+    def verdict_counts(self) -> dict[Verdict, int]:
+        statement = select(ScanRow.verdict, func.count()).group_by(ScanRow.verdict)
+        with self._database.session() as session:
+            counted = {Verdict(verdict): count for verdict, count in session.execute(statement)}
+        return {verdict: counted.get(verdict, 0) for verdict in Verdict}
 
 
 def _filtered(statement: Select[ScanRow], query: ScanQuery) -> Select[ScanRow]:

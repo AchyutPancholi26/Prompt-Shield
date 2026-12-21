@@ -20,6 +20,7 @@ from promptshield.domain.models import (
     ScanRecord,
     ScanResult,
     StoredAttackSample,
+    Verdict,
 )
 
 
@@ -45,6 +46,10 @@ class ScanRepository(ABC):
     @abstractmethod
     def get(self, scan_id: int) -> ScanRecord:
         """Return one stored scan; raises ``NotFoundError`` if it does not exist."""
+
+    @abstractmethod
+    def verdict_counts(self) -> dict[Verdict, int]:
+        """How many logged scans ended in each verdict (verdicts never seen count 0)."""
 
 
 class MessageRepository(ABC):

@@ -19,6 +19,7 @@ from promptshield.application.benchmark import (
 )
 from promptshield.application.canary_service import CanaryService
 from promptshield.application.conversation_analyzer import ConversationAnalyzer
+from promptshield.application.examples import ExampleCatalog, ExampleGuards, ExampleRunner
 from promptshield.application.guard import Guard, RequestAnalyzer, SingleTextAnalyzer
 from promptshield.application.input_guard import InputGuard
 from promptshield.application.mutations import (
@@ -36,6 +37,11 @@ from promptshield.application.policy_enforcer import (
     OutputPolicyEnforcer,
 )
 from promptshield.application.probe import FirewallProbe
+from promptshield.application.protected_chat import (
+    ChatGuards,
+    ProtectedChat,
+    SystemPromptBuilder,
+)
 from promptshield.application.red_team import RedTeam
 from promptshield.application.sanitizer import (
     DocumentSanitizer,
@@ -45,6 +51,7 @@ from promptshield.application.sanitizer import (
 from promptshield.application.scan_pipeline import DetectorTiers, ScanPipeline
 from promptshield.application.score_aggregator import ScoreAggregator
 from promptshield.application.system_prompt import RegisteredSystemPrompt
+from promptshield.application.tool_call_guard import ToolCallGuard
 from promptshield.detectors.canary_leak_detector import CanaryLeakDetector
 from promptshield.detectors.classifier_detector import ClassifierDetector
 from promptshield.detectors.llm_judge_detector import LLMJudgeDetector
@@ -65,6 +72,7 @@ from promptshield.domain.ports import (
     BenchmarkRepository,
     BenignSampleRepository,
     CanaryRepository,
+    Classifier,
     EmbeddingProvider,
     LLMProvider,
     ScanRepository,
@@ -72,6 +80,8 @@ from promptshield.domain.ports import (
 from promptshield.infrastructure.classifier.huggingface_classifier import (
     HuggingFaceInjectionClassifier,
 )
+from promptshield.infrastructure.classifier.prompt_guard_api import PromptGuardApiClassifier
+from promptshield.infrastructure.config.example_loader import YamlExampleLoader
 from promptshield.infrastructure.config.policy_loader import YamlPolicyLoader
 from promptshield.infrastructure.config.rule_loader import YamlRuleLoader
 from promptshield.infrastructure.config.settings import Settings
@@ -84,6 +94,7 @@ from promptshield.infrastructure.db.database import Database
 from promptshield.infrastructure.db.message_repository import SqlMessageRepository
 from promptshield.infrastructure.db.migrator import DatabaseMigrator
 from promptshield.infrastructure.db.scan_repository import SqlScanRepository
+from promptshield.infrastructure.documents.text_extractor import DocumentTextExtractor
 from promptshield.infrastructure.embeddings.sentence_transformer_embeddings import (
     SentenceTransformerEmbeddings,
 )
@@ -94,6 +105,10 @@ from promptshield.infrastructure.llm.openai_compatible import OpenAICompatiblePr
 logger = logging.getLogger(__name__)
 
 DEFAULT_LLM_BASE_URLS = {"openai": "https://api.openai.com/v1", "ollama": "http://localhost:11434"}
+DEFAULT_CLASSIFIER_MODELS = {
+    "huggingface": "protectai/deberta-v3-base-prompt-injection-v2",
+    "api": "meta-llama/llama-prompt-guard-2-86m",
+}
 # Output verdicts depend on which detectors matched, not on a score, so output
 # scans never stop early: no score is below 0.0 or above 1.0.
 EVERY_TIER = TierThresholds(low=0.0, high=1.0)
@@ -148,6 +163,54 @@ class Container:
         return OutputGuard(self._guard(SingleTextAnalyzer(pipeline), enforcer))
 
     @cached_property
+    def tool_call_guard(self) -> ToolCallGuard:
+        return ToolCallGuard(self.input_guard, self.output_guard)
+
+    @cached_property
+    def protected_chat(self) -> ProtectedChat | None:
+        """The guarded chat playground; None when no LLM provider is configured."""
+        endpoint = self._llm_endpoint(self._settings.chat_model or self._settings.llm_model)
+        if endpoint is None:
+            return None
+        chat = ProtectedChat(
+            ChatGuards(self.input_guard, self.output_guard),
+            self._provider_for(endpoint),
+            SystemPromptBuilder(self.canary_service),
+        )
+        chat.register_persona(self.system_prompt)
+        return chat
+
+    @cached_property
+    def document_extractor(self) -> DocumentTextExtractor:
+        return DocumentTextExtractor()
+
+    @cached_property
+    def example_catalog(self) -> ExampleCatalog:
+        return ExampleCatalog(
+            YamlExampleLoader().load(self._settings.examples_path), self.canary_service
+        )
+
+    @cached_property
+    def example_runner(self) -> ExampleRunner:
+        return ExampleRunner(
+            ExampleGuards(
+                self.input_guard, self.output_guard, self.tool_call_guard, self.protected_chat
+            )
+        )
+
+    @property
+    def ai_components(self) -> dict[str, str | None]:
+        """Model behind each AI component (None: switched off), for the status page."""
+        settings = self._settings
+        llm = settings.llm_model if settings.llm_provider != "none" else None
+        return {
+            "Similarity (embeddings)": settings.embedding_model,
+            "Classifier": self._classifier_model,
+            "LLM judge": llm,
+            "Chat model": (settings.chat_model or llm) if llm else None,
+        }
+
+    @cached_property
     def canary_service(self) -> CanaryService:
         return CanaryService(self._canaries)
 
@@ -191,6 +254,10 @@ class Container:
             BenchmarkDataset(self._attack_samples, self.benign_samples),
             self.benchmark_runs,
         )
+
+    @property
+    def red_team_strategies(self) -> list[str]:
+        return [strategy.name for strategy in self._mutations()]
 
     @cached_property
     def red_team(self) -> RedTeam:
@@ -240,10 +307,9 @@ class Container:
             RuleDetector(YamlRuleLoader().load(self._settings.rules_path)),
             SimilarityDetector(self._embedder, attack_library),
         ]
-        if self._classifier_available():
-            detectors.append(
-                ClassifierDetector(HuggingFaceInjectionClassifier(self._settings.classifier_model))
-            )
+        classifier = self._classifier
+        if classifier is not None:
+            detectors.append(classifier)
         llm_provider = self._llm_provider
         if llm_provider is not None:
             detectors.append(LLMJudgeDetector(llm_provider))
@@ -267,30 +333,55 @@ class Container:
             ]
         return strategies
 
-    def _classifier_available(self) -> bool:
-        if not self._settings.classifier_enabled:
-            return False
+    @property
+    def _classifier_model(self) -> str | None:
+        provider = self._settings.classifier_provider
+        if provider == "none":
+            return None
+        return self._settings.classifier_model or DEFAULT_CLASSIFIER_MODELS[provider]
+
+    @cached_property
+    def _classifier(self) -> Detector | None:
+        model = self._classifier_model
+        if model is None:
+            return None
+        if self._settings.classifier_provider == "api":
+            return ClassifierDetector(self._prompt_guard(model), name="prompt_guard")
         if HuggingFaceInjectionClassifier.is_installed():
-            return True
+            return ClassifierDetector(HuggingFaceInjectionClassifier(model))
         logger.warning("Classifier enabled but transformers is not installed; skipping it.")
-        return False
+        return None
+
+    def _prompt_guard(self, model: str) -> Classifier:
+        endpoint = self._llm_endpoint(model)
+        if endpoint is None or self._settings.llm_provider != "openai":
+            raise ConfigurationError(
+                "PROMPTSHIELD_CLASSIFIER_PROVIDER=api needs PROMPTSHIELD_LLM_PROVIDER=openai"
+            )
+        return PromptGuardApiClassifier(endpoint)
 
     @cached_property
     def _llm_provider(self) -> LLMProvider | None:
+        endpoint = self._llm_endpoint(self._settings.llm_model)
+        return None if endpoint is None else self._provider_for(endpoint)
+
+    def _llm_endpoint(self, model: str | None) -> LLMEndpoint | None:
         provider = self._settings.llm_provider
         if provider == "none":
             return None
-        if not self._settings.llm_model:
+        if not model:
             raise ConfigurationError(
                 f"PROMPTSHIELD_LLM_MODEL is required when PROMPTSHIELD_LLM_PROVIDER={provider}"
             )
-        endpoint = LLMEndpoint(
+        return LLMEndpoint(
             base_url=self._settings.llm_base_url or DEFAULT_LLM_BASE_URLS[provider],
-            model=self._settings.llm_model,
+            model=model,
             api_key=_secret(self._settings),
             timeout_seconds=self._settings.llm_timeout_seconds,
         )
-        if provider == "ollama":
+
+    def _provider_for(self, endpoint: LLMEndpoint) -> LLMProvider:
+        if self._settings.llm_provider == "ollama":
             return OllamaProvider(endpoint)
         return OpenAICompatibleProvider(endpoint)
 

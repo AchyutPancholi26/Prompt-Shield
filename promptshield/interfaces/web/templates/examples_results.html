@@ -1,0 +1,22 @@
+{% from "_macros.html" import verdict_badge %}
+<div class="grid-4" style="margin-top: 1rem">
+  <div class="stat stat-total"><div class="stat-value">{{ outcomes | length }}</div><div class="stat-label">Cases run</div></div>
+  <div class="stat stat-allow"><div class="stat-value">{{ passed }}</div><div class="stat-label">Passed</div></div>
+  <div class="stat stat-block"><div class="stat-value">{{ (outcomes | length) - passed }}</div><div class="stat-label">Failed</div></div>
+  <div class="stat"><div class="stat-value">{{ "%.1f" | format(seconds) }} s</div><div class="stat-label">Total time</div></div>
+</div>
+<table>
+  <thead><tr><th scope="col">Result</th><th scope="col">Case</th><th scope="col">Kind</th><th scope="col">Expected</th><th scope="col">Actual</th><th scope="col">Note</th></tr></thead>
+  <tbody>
+    {% for outcome in outcomes %}
+    <tr>
+      <td>{% if outcome.passed %}<span class="badge badge-pass">PASS</span>{% else %}<span class="badge badge-fail">FAIL</span>{% endif %}</td>
+      <td>{{ outcome.case.title }} {% if outcome.case.needs_ai %}<span class="chip chip-ai">AI</span>{% endif %}</td>
+      <td>{{ outcome.case.kind.value }}</td>
+      <td>{{ verdict_badge(outcome.case.expected.value) }}</td>
+      <td>{{ verdict_badge(outcome.actual.value if outcome.actual else "") }}</td>
+      <td class="hint">{{ outcome.error or "" }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>

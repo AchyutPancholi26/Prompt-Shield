@@ -2,15 +2,24 @@
 {% from "_macros.html" import metrics_cells, verdict_badge %}
 {% block title %}Benchmark {{ detail.summary.run_id }}{% endblock %}
 {% block content %}
-<p><a href="/benchmarks">Benchmarks</a></p>
-<h1>Benchmark {{ detail.summary.run_id }}</h1>
+<a class="crumb" href="/benchmarks">&larr; Benchmarks</a>
+<header class="page-head"><h1>Benchmark {{ detail.summary.run_id }}</h1></header>
+<div class="grid-4">
+  <div class="stat stat-total"><div class="stat-value">{{ "%.2f" | format(detail.summary.metrics.f1) }}</div><div class="stat-label">F1</div></div>
+  <div class="stat stat-allow"><div class="stat-value">{{ "%.2f" | format(detail.summary.metrics.recall) }}</div><div class="stat-label">Recall (attacks caught)</div></div>
+  <div class="stat stat-sanitize"><div class="stat-value">{{ "%.2f" | format(detail.summary.metrics.precision) }}</div><div class="stat-label">Precision</div></div>
+  <div class="stat stat-block"><div class="stat-value">{{ "%.2f" | format(detail.summary.metrics.false_positive_rate) }}</div><div class="stat-label">False positive rate</div></div>
+</div>
+<section class="panel">
 <dl class="facts">
   <dt>Started (UTC)</dt><dd>{{ detail.summary.started_at.strftime("%Y-%m-%d %H:%M:%S") }}</dd>
   <dt>Finished (UTC)</dt><dd>{{ detail.summary.finished_at.strftime("%Y-%m-%d %H:%M:%S") }}</dd>
   <dt>Average latency</dt><dd>{{ "%.1f" | format(detail.summary.average_latency_ms) }} ms</dd>
   {% for key, value in detail.config.items() %}<dt>{{ key }}</dt><dd>{{ value }}</dd>{% endfor %}
 </dl>
-<h2>Metrics</h2>
+</section>
+<section class="panel panel-tight">
+<h2 style="padding: 1rem 1rem 0">Metrics</h2>
 <table>
   <thead>
     <tr><th scope="col">Scope</th><th scope="col" class="num">Precision</th><th scope="col" class="num">Recall</th><th scope="col" class="num">FPR</th><th scope="col" class="num">F1</th></tr>
@@ -22,7 +31,9 @@
     {% endfor %}
   </tbody>
 </table>
-<h2>Misclassified samples ({{ misclassified | length }} of {{ detail.results | length }})</h2>
+</section>
+<section class="panel panel-tight">
+<h2 style="padding: 1rem 1rem 0">Misclassified samples ({{ misclassified | length }} of {{ detail.results | length }})</h2>
 <table>
   <thead>
     <tr><th scope="col">Expected</th><th scope="col">Predicted</th><th scope="col" class="num">Score</th><th scope="col">Text</th></tr>
@@ -36,8 +47,9 @@
       <td class="mono">{{ result.sample_text | preview(120) }}</td>
     </tr>
     {% else %}
-    <tr><td colspan="4">None.</td></tr>
+    <tr><td colspan="4" class="empty">None.</td></tr>
     {% endfor %}
   </tbody>
 </table>
+</section>
 {% endblock %}

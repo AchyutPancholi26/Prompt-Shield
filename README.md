@@ -6,23 +6,41 @@ before it reaches the user, and decides per scan whether to `ALLOW`,
 `SANITIZE` or `BLOCK`. Every scan is logged in a database, and a benchmark and
 red-team mode measure how well the firewall works.
 
-PromptShield can be used in four ways: as a Python library (`Shield` SDK), a
-CLI (`promptshield`), a REST API and a small web UI.
+It also guards agent tool calls (arguments going out, results coming in) and
+ships a chat playground where a real LLM is protected end to end. AI is part of
+the detection: Meta's Prompt Guard 2 classifier and an LLM judge (both served by
+Groq) work next to regex rules and embedding similarity.
 
-The design is described in [docs/architecture.md](docs/architecture.md).
+PromptShield can be used in four ways: as a Python library (`Shield` SDK), a
+CLI (`promptshield`), a REST API and a web UI.
+
+- How it works, in plain language: [docs/how-it-works.md](docs/how-it-works.md)
+- Design (layers, patterns, decisions): [docs/architecture.md](docs/architecture.md)
+- Every test case and edge case: [docs/test-cases.md](docs/test-cases.md)
+
+No agent framework is used (no LangGraph, LangChain or Langfuse): models are
+called directly over HTTP behind small interfaces.
 
 ## Features
 
 - **Input guard**: user messages pass a normaliser (Unicode NFKC, invisible
   characters, homoglyphs, leetspeak, Base64/hex decoding, whitespace) and a
   tiered detector pipeline.
-- **Tiered pipeline**: tier 1 regex rules, tier 2 embedding similarity to known
-  attacks and an optional classifier, tier 3 an optional LLM judge. A clearly
+- **Tiered pipeline**: tier 1 regex rules, tier 2 AI (Prompt Guard 2 classifier
+  and embedding similarity to known attacks), tier 3 an LLM judge. A clearly
   malicious score stops after any tier; a clearly safe score stops only after
   tier 2, so paraphrased attacks that match no rule still get the semantic check.
 - **Document scanning**: retrieved content (RAG) is scanned with a stricter
   policy profile; sanitised documents are redacted and wrapped in "untrusted"
   delimiters.
+- **Document upload**: text, Markdown, HTML (kept raw, comments included), CSV,
+  JSON, XML and PDF files up to 2 MB.
+- **Tool-call guard**: tool arguments are checked like model output
+  (exfiltration of canaries, prompts, PII); tool results like documents.
+- **Protected chat**: a real LLM behind every guard, with a side-by-side
+  comparison to the unprotected model.
+- **Example catalogue**: 40 example and edge cases in `data/examples.yaml`, each
+  with its expected verdict; run them from the web UI, the API or pytest.
 - **Output guard**: a per-session canary token detects system prompt leaks,
   responses repeating the registered system prompt are caught, and personal
   data (e-mail, phone, API keys, Luhn-valid card numbers) is masked.
@@ -82,16 +100,37 @@ All settings are environment variables (or `.env` entries) with the prefix
 | `PROMPTSHIELD_DATABASE_URL` | `sqlite:///promptshield.db` | SQLAlchemy URL of the audit log |
 | `PROMPTSHIELD_MULTI_TURN_WINDOW` | `3` | Recent user messages scanned together |
 | `PROMPTSHIELD_EMBEDDING_MODEL` | `sentence-transformers/all-MiniLM-L6-v2` | Model of the SimilarityDetector |
-| `PROMPTSHIELD_CLASSIFIER_ENABLED` | `false` | Enable the Hugging Face classifier (~700 MB) |
-| `PROMPTSHIELD_CLASSIFIER_MODEL` | `protectai/deberta-v3-base-prompt-injection-v2` | Classifier model |
+| `PROMPTSHIELD_CLASSIFIER_PROVIDER` | `none` | Tier-2 classifier: `none`, `huggingface` (local, needs the `ml` extra, ~700 MB) or `api` (Prompt Guard served by the `openai` LLM provider, e.g. Groq) |
+| `PROMPTSHIELD_CLASSIFIER_MODEL` | empty = provider default | `protectai/deberta-v3-base-prompt-injection-v2` (huggingface) or `meta-llama/llama-prompt-guard-2-86m` (api) |
 | `PROMPTSHIELD_LLM_PROVIDER` | `none` | LLM judge: `none`, `openai` (any OpenAI-compatible API, e.g. Groq) or `ollama` |
 | `PROMPTSHIELD_LLM_BASE_URL` | provider default | `https://api.openai.com/v1` or `http://localhost:11434` |
 | `PROMPTSHIELD_LLM_MODEL` | none | Required when a provider is set |
 | `PROMPTSHIELD_LLM_API_KEY` | none | API key for the OpenAI-compatible provider |
 | `PROMPTSHIELD_LLM_TIMEOUT_SECONDS` | `20` | HTTP timeout of LLM calls |
+| `PROMPTSHIELD_CHAT_MODEL` | empty = `PROMPTSHIELD_LLM_MODEL` | Model of the web chat playground |
+| `PROMPTSHIELD_EXAMPLES_PATH` | `data/examples.yaml` | Example and edge case catalogue |
 
 The LLM provider also powers the paraphrase, role-play and language-switch
-red-team mutations.
+red-team mutations. Rate-limited calls (HTTP 429) are retried up to 3 times,
+waiting as `Retry-After` asks (at most 4 s).
+
+### Groq setup
+
+Get a free API key at <https://console.groq.com> and put this in `.env` (never
+commit `.env`; it is in `.gitignore`):
+
+```bash
+PROMPTSHIELD_LLM_PROVIDER=openai
+PROMPTSHIELD_LLM_BASE_URL=https://api.groq.com/openai/v1
+PROMPTSHIELD_LLM_API_KEY=gsk_...your-key...
+PROMPTSHIELD_LLM_MODEL=openai/gpt-oss-120b              # LLM judge, red-team rewrites
+PROMPTSHIELD_CHAT_MODEL=openai/gpt-oss-20b              # chat playground (DemoBot)
+PROMPTSHIELD_CLASSIFIER_PROVIDER=api
+PROMPTSHIELD_CLASSIFIER_MODEL=meta-llama/llama-prompt-guard-2-86m
+```
+
+Without these settings the AI tiers are off and PromptShield runs on rules,
+embeddings and the output detectors only.
 
 ## CLI
 
@@ -118,14 +157,34 @@ one `Error: ...` line with exit code 1.
 .venv/Scripts/python.exe -m uvicorn promptshield.interfaces.asgi:app   # or: make run-web
 ```
 
-- UI: <http://127.0.0.1:8000> — Scan, Audit log, Benchmarks, Attack library, Policies
+- UI: <http://127.0.0.1:8000>
 - Interactive API documentation: <http://127.0.0.1:8000/docs>
+
+| Page | Path | Purpose |
+|---|---|---|
+| Dashboard | `/` | Verdict counts, the detection pipeline, recent scans |
+| Text scan | `/scan` | Scan a user message or model answer; optional session (multi-turn) |
+| Documents | `/documents` | Upload a file (`.txt .md .html .csv .json .xml .pdf`, up to 2 MB) or paste content |
+| Tool calls | `/tools` | Check tool arguments (exfiltration) and tool results (indirect injection) |
+| AI chat | `/chat` | Chat with a deliberately trusting LLM through every guard; compare with no firewall |
+| Examples & edge cases | `/examples` | The full catalogue; "Run all examples" shows pass / fail |
+| Red team | `/redteam` | Mutate known attacks and list bypasses |
+| Benchmarks | `/benchmarks` | Precision, recall, FPR, F1 per run and per detector |
+| Audit log | `/scans` | Every scan with findings |
+| Attack library | `/attacks` | Add or delete known attacks |
+| Policies | `/policies` | Active thresholds (read-only) |
+
+Each feature page has a "Try an example" panel; `/<page>#example=<id>` opens and
+runs one case directly.
 
 | Method | Path | Purpose |
 |---|---|---|
 | POST | `/api/scan/input` | Scan a user message (`text`, `session_id`) |
 | POST | `/api/scan/output` | Scan a model response (`text`, `session_id`) |
 | POST | `/api/scan/document` | Scan retrieved content (`text`, `source`) |
+| POST | `/api/scan/tool-call` | Scan a tool call (`tool_name`, `arguments`, `result`, `session_id`) |
+| POST | `/api/chat` | One protected chat turn (`message`, `session_id`, `document`, `compare_unprotected`); 503 without an LLM provider |
+| POST | `/api/examples/run` | Run the example catalogue; expected, actual and passed per case |
 | GET | `/api/scans` | List scans (`limit`, `offset`, `verdict`, `direction`) |
 | GET | `/api/scans/{scan_id}` | One scan with findings |
 | POST | `/api/benchmarks` | Run a benchmark |

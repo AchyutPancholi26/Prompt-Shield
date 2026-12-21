@@ -25,6 +25,10 @@ class RuleConfigError(ConfigurationError):
     """The detection rule file is missing, malformed or contains an invalid pattern."""
 
 
+class ExampleConfigError(ConfigurationError):
+    """The example catalogue file is missing or invalid."""
+
+
 class UnknownPolicyProfileError(PolicyConfigError):
     """A policy profile was requested that the active policy does not define."""
 

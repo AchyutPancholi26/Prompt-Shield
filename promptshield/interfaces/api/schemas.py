@@ -8,6 +8,9 @@ from datetime import datetime
 from pydantic import BaseModel, Field
 
 from promptshield.application.benchmark import SavedBenchmark
+from promptshield.application.examples import ExampleOutcome
+from promptshield.application.protected_chat import ChatTurn
+from promptshield.application.tool_call_guard import ToolCallReport
 from promptshield.domain.benchmark import (
     BenchmarkDetail,
     BenchmarkResultRecord,
@@ -33,6 +36,22 @@ class ScanTextRequest(BaseModel):
 class ScanDocumentRequest(BaseModel):
     text: str = Field(min_length=1, description="Retrieved content, e.g. a RAG chunk.")
     source: str | None = Field(default=None, description="Where the document came from.")
+
+
+class ScanToolCallRequest(BaseModel):
+    tool_name: str = Field(min_length=1, description="Name of the tool the agent calls.")
+    arguments: str = Field(default="", description="Arguments the model sends (often JSON).")
+    result: str = Field(default="", description="What the tool returned to the model.")
+    session_id: str | None = Field(default=None, description="Conversation session id.")
+
+
+class ChatRequestBody(BaseModel):
+    message: str = Field(min_length=1, description="The user's chat message.")
+    session_id: str = Field(min_length=1, description="Conversation session id.")
+    document: str = Field(default="", description="Optional retrieved document for context.")
+    compare_unprotected: bool = Field(
+        default=False, description="Also ask the model without the firewall."
+    )
 
 
 class SpanSchema(BaseModel):
@@ -224,3 +243,66 @@ class BenchmarkRunResponse(BaseModel):
 
 def _metrics_by_detector(metrics: Mapping[str, DetectionMetrics]) -> dict[str, MetricsSchema]:
     return {name: MetricsSchema.from_domain(value) for name, value in metrics.items()}
+
+
+class ToolCallResponse(BaseModel):
+    verdict: Verdict
+    arguments_scan: ScanResponse | None
+    result_scan: ScanResponse | None
+
+    @classmethod
+    def from_domain(cls, report: ToolCallReport) -> ToolCallResponse:
+        return cls(
+            verdict=report.verdict,
+            arguments_scan=_optional_scan(report.arguments_scan),
+            result_scan=_optional_scan(report.result_scan),
+        )
+
+
+class ChatTurnResponse(BaseModel):
+    reply: str
+    blocked_at: str | None
+    model_reply: str | None
+    unprotected_reply: str | None
+    input_scan: ScanResponse
+    document_scan: ScanResponse | None
+    output_scan: ScanResponse | None
+
+    @classmethod
+    def from_domain(cls, turn: ChatTurn) -> ChatTurnResponse:
+        return cls(
+            reply=turn.reply,
+            blocked_at=turn.blocked_at.value if turn.blocked_at else None,
+            model_reply=turn.model_reply,
+            unprotected_reply=turn.unprotected_reply,
+            input_scan=ScanResponse.from_domain(turn.input_scan),
+            document_scan=_optional_scan(turn.document_scan),
+            output_scan=_optional_scan(turn.output_scan),
+        )
+
+
+class ExampleOutcomeResponse(BaseModel):
+    id: str
+    kind: str
+    title: str
+    expected: Verdict
+    actual: Verdict | None
+    passed: bool
+    error: str | None
+
+    @classmethod
+    def from_domain(cls, outcome: ExampleOutcome) -> ExampleOutcomeResponse:
+        case = outcome.case
+        return cls(
+            id=case.id,
+            kind=case.kind.value,
+            title=case.title,
+            expected=case.expected,
+            actual=outcome.actual,
+            passed=outcome.passed,
+            error=outcome.error,
+        )
+
+
+def _optional_scan(result: ScanResult | None) -> ScanResponse | None:
+    return None if result is None else ScanResponse.from_domain(result)

@@ -7,12 +7,13 @@ from promptshield.domain.ports import Classifier
 
 
 class ClassifierDetector(Detector):
-    def __init__(self, classifier: Classifier) -> None:
+    def __init__(self, classifier: Classifier, name: str = "classifier") -> None:
         self._classifier = classifier
+        self._name = name
 
     @property
     def name(self) -> str:
-        return "classifier"
+        return self._name
 
     @property
     def tier(self) -> Tier:

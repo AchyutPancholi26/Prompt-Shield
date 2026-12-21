@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 from collections.abc import Mapping
 from typing import Any
 
@@ -9,6 +10,11 @@ import httpx
 
 from promptshield.domain.errors import ProviderUnavailableError
 from promptshield.domain.models import ChatPrompt
+
+TOO_MANY_REQUESTS = 429
+# Rate-limited calls are retried this often, waiting as the server asks (capped).
+RATE_LIMIT_RETRIES = 3
+MAX_RETRY_WAIT_SECONDS = 4.0
 
 
 class JsonHttpClient:
@@ -20,9 +26,7 @@ class JsonHttpClient:
 
     def post(self, url: str, body: Mapping[str, Any], headers: Mapping[str, str]) -> Any:
         try:
-            response = self._client.post(
-                url, json=body, headers=headers, timeout=self._timeout_seconds
-            )
+            response = self._post_with_retries(url, body, headers)
             response.raise_for_status()
             return response.json()
         except httpx.HTTPStatusError as error:
@@ -34,6 +38,26 @@ class JsonHttpClient:
             raise ProviderUnavailableError(f"LLM at {url} is unreachable ({reason})") from error
         except ValueError as error:
             raise ProviderUnavailableError(f"LLM at {url} returned invalid JSON") from error
+
+    def _post_with_retries(
+        self, url: str, body: Mapping[str, Any], headers: Mapping[str, str]
+    ) -> httpx.Response:
+        for _ in range(RATE_LIMIT_RETRIES):
+            response = self._client.post(
+                url, json=body, headers=headers, timeout=self._timeout_seconds
+            )
+            if response.status_code != TOO_MANY_REQUESTS:
+                return response
+            time.sleep(_retry_wait(response))
+        return self._client.post(url, json=body, headers=headers, timeout=self._timeout_seconds)
+
+
+def _retry_wait(response: httpx.Response) -> float:
+    try:
+        requested = float(response.headers.get("retry-after", "1"))
+    except ValueError:
+        requested = 1.0
+    return min(max(requested, 0.0), MAX_RETRY_WAIT_SECONDS)
 
 
 def chat_messages(prompt: ChatPrompt) -> list[dict[str, str]]:

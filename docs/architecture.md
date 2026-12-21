@@ -7,11 +7,11 @@ only.
 
 | Layer | Contents | May import |
 |---|---|---|
-| `domain/` | Entities and value objects (`ScanRequest`, `ScanResult`, `RiskScore`, `Span`, `TrackedText`), `Detector` base class, policy (`PolicyEngine`, thresholds, output rules), ports (repository and provider interfaces), error hierarchy, benchmark metrics | standard library only |
-| `application/` | Use cases: `InputGuard`, `OutputGuard`, `Guard`, `ScanPipeline`, `ScoreAggregator`, enforcers, sanitisers, `ConversationAnalyzer`, `CanaryService`, `AttackLibrary`, `Benchmark`, `RedTeam`, mutation strategies | domain |
+| `domain/` | Entities and value objects (`ScanRequest`, `ScanResult`, `RiskScore`, `Span`, `TrackedText`), `Detector` base class, policy (`PolicyEngine`, thresholds, output rules), ports (repository and provider interfaces), error hierarchy, benchmark metrics, example cases (`domain/examples.py`: `ExampleCase`, `ExampleKind`, `ToolParts`) | standard library only |
+| `application/` | Use cases: `InputGuard`, `OutputGuard`, `Guard`, `ScanPipeline`, `ScoreAggregator`, enforcers, sanitisers, `ConversationAnalyzer`, `CanaryService`, `AttackLibrary`, `Benchmark`, `RedTeam`, mutation strategies, `ToolCallGuard` (tool arguments through the output guard, results through the document guard), `ProtectedChat` (input, document, LLM with canary, output), `ExampleCatalog` and `ExampleRunner` | domain |
 | `detectors/` | `Normalizer` and its steps, `RuleDetector`, `SimilarityDetector`, `ClassifierDetector`, `LLMJudgeDetector`, `CanaryLeakDetector`, `PromptLeakDetector`, `PIIDetector` | domain (numpy allowed for vector maths) |
-| `infrastructure/` | SQLAlchemy tables, repositories, Alembic migrations, YAML loaders, settings, JSONL reader, LLM / embedding / classifier adapters | domain, third-party libraries |
-| `interfaces/` | `cli/` (Typer), `api/` (FastAPI + Pydantic schemas), `web/` (Jinja2 + HTMX) | everything through the container |
+| `infrastructure/` | SQLAlchemy tables, repositories, Alembic migrations, YAML loaders, settings, JSONL reader, LLM / embedding / classifier adapters (`HuggingFaceInjectionClassifier`, `PromptGuardApiClassifier` for Prompt Guard over an OpenAI-compatible API), `DocumentTextExtractor` (uploads, pypdf), `YamlExampleLoader` | domain, third-party libraries |
+| `interfaces/` | `cli/` (Typer), `api/` (FastAPI + Pydantic schemas), `web/` (Jinja2 + HTMX; dashboard, scan, documents, tool calls, chat, examples, red team, benchmarks, audit log, attacks, policies) | everything through the container |
 | `sdk.py` | `Shield` facade and `@protect` | container |
 | `container.py` | Composition root: builds the object graph from `Settings` | everything |
 
@@ -69,7 +69,7 @@ function, then scans its return value with the output guard.
 | Strategy | `Detector` implementations; `MutationStrategy` (encoding, paraphrase, role-play, language switch); `Sanitizer` (redaction, document wrapping, masking); `Enforcer` (input thresholds, output rules) | Each varies independently; new behaviour is a new class, not an `if` in existing code |
 | Pipeline / chain | `ScanPipeline` with `DetectorTiers` | Cheap detectors first, expensive ones only when the score is still uncertain |
 | Template method | `EncodedSegmentStep` with `Base64DecodingStep` and `HexDecodingStep` | Both find, decode, check readability and append segments; only the pattern and decoder differ |
-| Adapter | `OpenAICompatibleProvider`, `OllamaProvider`, `SentenceTransformerEmbeddings`, `HuggingFaceInjectionClassifier`, SQL repositories | Third-party APIs stay behind our own ports; their errors become ours |
+| Adapter | `OpenAICompatibleProvider`, `OllamaProvider`, `SentenceTransformerEmbeddings`, `HuggingFaceInjectionClassifier`, `PromptGuardApiClassifier`, SQL repositories | Third-party APIs stay behind our own ports; their errors become ours |
 | Repository | `ScanRepository`, `MessageRepository`, `AttackSampleRepository`, `BenignSampleRepository`, `BenchmarkRepository`, `CanaryRepository` | No SQL or ORM object leaves `infrastructure/db`; rows are mapped to domain models |
 | Facade | `Shield` | One small object for applications instead of the whole graph |
 | Factory / composition root | `Container` | All construction in one place; use cases receive their collaborators |
@@ -144,7 +144,8 @@ PromptShieldError
 ├── ConfigurationError
 │   ├── PolicyConfigError
 │   │   └── UnknownPolicyProfileError
-│   └── RuleConfigError
+│   ├── RuleConfigError
+│   └── ExampleConfigError     invalid example catalogue
 ├── DetectorError              one detector failed; the scan continues
 ├── ProviderUnavailableError   LLM, embedding model or classifier unavailable
 ├── StorageError               database error (hints at `db upgrade`)

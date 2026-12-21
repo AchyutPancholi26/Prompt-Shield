@@ -26,6 +26,7 @@ from promptshield.domain.models import (
     Span,
     StoredAttackSample,
     Tier,
+    Verdict,
 )
 from promptshield.domain.ports import (
     AttackSampleRepository,
@@ -117,6 +118,9 @@ class InMemoryScanRepository(ScanRepository):
 
     def get(self, scan_id: int) -> ScanRecord:
         return _record_of(self.results[scan_id - 1], scan_id)
+
+    def verdict_counts(self) -> dict[Verdict, int]:
+        return {verdict: sum(r.verdict is verdict for r in self.results) for verdict in Verdict}
 
 
 class InMemoryMessageRepository(MessageRepository):

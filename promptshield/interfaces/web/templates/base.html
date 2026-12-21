@@ -6,18 +6,37 @@
   <title>{% block title %}PromptShield{% endblock %} - PromptShield</title>
   <link rel="stylesheet" href="/static/style.css">
   <script src="/static/htmx.min.js" defer></script>
+  <script src="/static/app.js" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
-  <header class="topbar">
+  <aside class="sidebar">
+    <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">PS</span>PromptShield</a>
     <nav aria-label="Main">
-      <span class="brand">PromptShield</span>
-      {% set links = [("scan", "/", "Scan"), ("scans", "/scans", "Audit log"), ("benchmarks", "/benchmarks", "Benchmarks"), ("attacks", "/attacks", "Attack library"), ("policies", "/policies", "Policies")] %}
-      {% for key, href, label in links %}
-      <a href="{{ href }}"{% if active == key %} aria-current="page"{% endif %}>{{ label }}</a>
+      {% set groups = [
+        ("Overview", [("dashboard", "/", "Dashboard")]),
+        ("Protect", [("scan", "/scan", "Text scan"), ("documents", "/documents", "Documents"), ("tools", "/tools", "Tool calls"), ("chat", "/chat", "AI chat")]),
+        ("Test", [("examples", "/examples", "Examples & edge cases"), ("redteam", "/redteam", "Red team"), ("benchmarks", "/benchmarks", "Benchmarks")]),
+        ("Manage", [("scans", "/scans", "Audit log"), ("attacks", "/attacks", "Attack library"), ("policies", "/policies", "Policies")]),
+      ] %}
+      {% for label, links in groups %}
+      <div class="nav-group">
+        <div class="nav-label">{{ label }}</div>
+        {% for key, href, text in links %}
+        <a class="nav-link" href="{{ href }}"{% if active == key %} aria-current="page"{% endif %}>{{ text }}</a>
+        {% endfor %}
+      </div>
       {% endfor %}
     </nav>
-  </header>
+    {% if ai %}
+    <dl class="ai-status" aria-label="AI components">
+      {% for name, model in ai.items() %}
+      <dt><span class="dot{% if model %} dot-on{% endif %}" aria-hidden="true"></span>{{ name }}</dt>
+      <dd>{{ model or "off" }}</dd>
+      {% endfor %}
+    </dl>
+    {% endif %}
+  </aside>
   <main id="main">
     {% block content %}{% endblock %}
   </main>

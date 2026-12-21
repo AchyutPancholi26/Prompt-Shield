@@ -1,7 +1,10 @@
 {% extends "base.html" %}
+{% from "_macros.html" import page_head %}
 {% block title %}Policies{% endblock %}
 {% block content %}
-<h1>Policies</h1>
-<p>Active policy file (read-only).</p>
-<pre class="code">{{ policy }}</pre>
+{{ page_head("Policies", "Thresholds that turn a risk score into a verdict, per profile. Edit policies/default.yaml and restart to change them.") }}
+<section class="panel">
+  <h2>Active policy file (read-only)</h2>
+  <pre class="code">{{ policy }}</pre>
+</section>
 {% endblock %}
