@@ -160,8 +160,11 @@ def test_policies_page_shows_the_policy_yaml(client: TestClient) -> None:
 def test_stylesheet_follows_the_visual_rules() -> None:
     css = STYLESHEET.read_text(encoding="utf-8").lower()
 
-    for forbidden in ("gradient", "box-shadow", "purple", "indigo", "animation"):
+    for forbidden in ("gradient", "box-shadow", "purple", "indigo"):
         assert forbidden not in css
+    # Motion is allowed only for the loading indicators, which slow down for reduced motion.
+    assert set(re.findall(r"@keyframes\s+([\w-]+)", css)) <= {"spin", "slide"}
+    assert "prefers-reduced-motion" in css
     assert all(int(value) <= 4 for value in re.findall(r"--radius:\s*(\d+)px", css))
     assert not re.search(r"border-radius:\s*(?:[5-9]|\d{2,})px", css)
     assert len(css.splitlines()) <= 300
