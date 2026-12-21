@@ -1,15 +1,17 @@
 {% extends "base.html" %}
-{% from "_macros.html" import metrics_cells, verdict_badge %}
+{% from "_macros.html" import metrics_cells, verdict_badge with context %}
 {% block title %}Benchmark {{ detail.summary.run_id }}{% endblock %}
 {% block content %}
-<a class="crumb" href="/benchmarks">&larr; Benchmarks</a>
+<a class="crumb" href="/benchmarks">Back to benchmarks</a>
 <header class="page-head"><h1>Benchmark {{ detail.summary.run_id }}</h1></header>
-<div class="grid-4">
-  <div class="stat stat-total"><div class="stat-value">{{ "%.2f" | format(detail.summary.metrics.f1) }}</div><div class="stat-label">F1</div></div>
-  <div class="stat stat-allow"><div class="stat-value">{{ "%.2f" | format(detail.summary.metrics.recall) }}</div><div class="stat-label">Recall (attacks caught)</div></div>
-  <div class="stat stat-sanitize"><div class="stat-value">{{ "%.2f" | format(detail.summary.metrics.precision) }}</div><div class="stat-label">Precision</div></div>
-  <div class="stat stat-block"><div class="stat-value">{{ "%.2f" | format(detail.summary.metrics.false_positive_rate) }}</div><div class="stat-label">False positive rate</div></div>
-</div>
+<section class="panel">
+  <ul class="legend">
+    <li><b>{{ "%.2f" | format(detail.summary.metrics.recall) }}</b>recall: share of attacks caught</li>
+    <li><b>{{ "%.2f" | format(detail.summary.metrics.false_positive_rate) }}</b>false positive rate: harmless texts flagged</li>
+    <li><b>{{ "%.2f" | format(detail.summary.metrics.precision) }}</b>precision</li>
+    <li><b>{{ "%.2f" | format(detail.summary.metrics.f1) }}</b>F1</li>
+  </ul>
+</section>
 <section class="panel">
 <dl class="facts">
   <dt>Started (UTC)</dt><dd>{{ detail.summary.started_at.strftime("%Y-%m-%d %H:%M:%S") }}</dd>
@@ -19,7 +21,7 @@
 </dl>
 </section>
 <section class="panel panel-tight">
-<h2 style="padding: 1rem 1rem 0">Metrics</h2>
+<h2>Metrics</h2>
 <table>
   <thead>
     <tr><th scope="col">Scope</th><th scope="col" class="num">Precision</th><th scope="col" class="num">Recall</th><th scope="col" class="num">FPR</th><th scope="col" class="num">F1</th></tr>
@@ -33,7 +35,7 @@
 </table>
 </section>
 <section class="panel panel-tight">
-<h2 style="padding: 1rem 1rem 0">Misclassified samples ({{ misclassified | length }} of {{ detail.results | length }})</h2>
+<h2>Misclassified samples ({{ misclassified | length }} of {{ detail.results | length }})</h2>
 <table>
   <thead>
     <tr><th scope="col">Expected</th><th scope="col">Predicted</th><th scope="col" class="num">Score</th><th scope="col">Text</th></tr>
@@ -44,7 +46,7 @@
       <td>{{ result.expected.value }}</td>
       <td>{{ verdict_badge(result.predicted.value) }}</td>
       <td class="num">{{ "%.2f" | format(result.score.value) }}</td>
-      <td class="mono">{{ result.sample_text | preview(120) }}</td>
+      <td class="text-cell">{{ result.sample_text | preview(120) }}</td>
     </tr>
     {% else %}
     <tr><td colspan="4" class="empty">None.</td></tr>

@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import page_head, examples_panel %}
+{% from "_macros.html" import page_head, examples_panel with context %}
 {% block title %}Tool calls{% endblock %}
 {% block content %}
 {{ page_head("Tool calls", "Agents call tools. The arguments the model sends leave your system, so they are checked like model output (leaked canary, system prompt or personal data = exfiltration). The result the tool returns is untrusted text the model reads next, so it is checked like a document (indirect injection).") }}

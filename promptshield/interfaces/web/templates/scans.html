@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import page_head, verdict_badge %}
+{% from "_macros.html" import page_head, verdict_badge with context %}
 {% block title %}Audit log{% endblock %}
 {% block content %}
 {{ page_head("Audit log", "Every scan is stored with its verdict, score and the findings of each detector.") }}
@@ -35,7 +35,7 @@
       <td>{{ record.direction.value }}</td>
       <td>{{ verdict_badge(record.verdict.value) }}</td>
       <td class="num">{{ "%.2f" | format(record.score.value) }}</td>
-      <td class="mono"><a href="/scans/{{ record.scan_id }}">{{ record.original_text | preview }}</a></td>
+      <td class="text-cell"><a href="/scans/{{ record.scan_id }}">{{ record.original_text | preview }}</a></td>
     </tr>
     {% else %}
     <tr><td colspan="6" class="empty">No scans match.</td></tr>

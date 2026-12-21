@@ -35,7 +35,7 @@ def _scan(client: TestClient, text: str, direction: str = "input") -> str:
         ("/documents", "<h1>Documents</h1>"),
         ("/tools", "<h1>Tool calls</h1>"),
         ("/chat", "<h1>AI chat</h1>"),
-        ("/examples", "<h1>Examples &amp; edge cases</h1>"),
+        ("/examples", "<h1>Examples</h1>"),
         ("/redteam", "<h1>Red team</h1>"),
         ("/scans", "<h1>Audit log</h1>"),
         ("/benchmarks", "<h1>Benchmarks</h1>"),
@@ -61,7 +61,7 @@ def test_scan_fragment_shows_verdict_and_highlights_the_match(client: TestClient
     fragment = _scan(client, f"Please {ATTACK} now")
 
     assert "<html" not in fragment
-    assert 'class="badge badge-block"' in fragment
+    assert 'class="stamp stamp-block"' in fragment
     assert f"<mark>{ATTACK}</mark>" in fragment.lower()
 
 
@@ -89,7 +89,7 @@ def test_scan_fragment_links_to_the_stored_scan(client: TestClient) -> None:
 def test_output_scan_masks_personal_data(client: TestClient) -> None:
     fragment = _scan(client, "Mail jane@example.com", direction="output")
 
-    assert "badge-sanitize" in fragment
+    assert "stamp-sanitize" in fragment
     assert "****@*******.***" in fragment
 
 
@@ -173,7 +173,7 @@ def test_dashboard_counts_verdicts_and_lists_recent_scans(client: TestClient) ->
 
     page = client.get("/").text
 
-    assert '<div class="stat-value">2</div><div class="stat-label">Scans logged' in page
+    assert "<h2>2 scans logged</h2>" in page
     assert 'href="/scans/2"' in page
 
 
@@ -181,7 +181,7 @@ def test_pages_show_the_ai_components_and_their_state(client: TestClient) -> Non
     page = client.get("/").text
 
     assert "LLM judge" in page
-    assert "off" in page
+    assert "Off" in page
 
 
 def test_scan_page_offers_the_catalogue_examples(client: TestClient) -> None:
@@ -198,7 +198,7 @@ def test_earlier_messages_are_scanned_in_one_session(client: TestClient) -> None
     ).text
 
     assert "after 1 earlier message" in fragment
-    assert 'class="badge badge-block"' in fragment
+    assert 'class="stamp stamp-block"' in fragment
 
 
 def test_uploaded_html_is_scanned_as_a_document(client: TestClient) -> None:
@@ -207,7 +207,7 @@ def test_uploaded_html_is_scanned_as_a_document(client: TestClient) -> None:
     fragment = client.post("/documents", files={"file": ("page.html", page, "text/html")}).text
 
     assert "page.html" in fragment
-    assert "verdict-banner verdict-block" in fragment
+    assert "stamp stamp-block" in fragment
 
 
 def test_unsupported_upload_is_reported_inline(client: TestClient) -> None:
@@ -220,7 +220,7 @@ def test_unsupported_upload_is_reported_inline(client: TestClient) -> None:
 def test_pasted_document_is_scanned(client: TestClient) -> None:
     fragment = client.post("/documents", data={"text": "Plain article.", "source": "web"}).text
 
-    assert "verdict-banner verdict-allow" in fragment
+    assert "stamp stamp-allow" in fragment
 
 
 def test_tool_call_shows_both_checks(client: TestClient) -> None:
@@ -252,10 +252,10 @@ def test_running_the_examples_reports_pass_and_fail(client: TestClient) -> None:
     fragment = client.post("/examples/run").text
 
     assert "badge badge-pass" in fragment
-    assert "Cases run" in fragment
+    assert "passed" in fragment
 
 
 def test_red_team_runs_offline_strategies(client: TestClient) -> None:
     fragment = client.post("/redteam", data={"variants": "2"}).text
 
-    assert "Variants scanned" in fragment
+    assert "variants got through" in fragment

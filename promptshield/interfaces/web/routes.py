@@ -447,5 +447,17 @@ def _with_status(response: Response, error: str | None) -> Response:
 
 
 def _render(request: Request, name: str, context: dict[str, Any]) -> Response:
-    context.setdefault("ai", get_container(request).ai_components)
+    container = get_container(request)
+    context.setdefault("ai", container.ai_components)
+    context.setdefault(
+        "thresholds", lambda profile, direction: _limits(container, profile, direction)
+    )
     return templates.TemplateResponse(request, name, context)
+
+
+def _limits(container: Container, profile: str, direction: str) -> tuple[float, ...]:
+    """The score cut-offs drawn on the gauge; output verdicts depend on detectors, not on these."""
+    if direction == "output":
+        return ()
+    limits = container.policy.profile(profile).input_thresholds
+    return (limits.allow_below, limits.block_above)

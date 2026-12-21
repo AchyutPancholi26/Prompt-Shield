@@ -1,10 +1,10 @@
-{% from "_macros.html" import scan_details %}
+{% from "_macros.html" import scan_details with context %}
 {% if error %}
 <p class="message message-error" role="alert">{{ error }}</p>
 {% else %}
 <section class="panel">
   <h2>Result</h2>
-  {% if earlier %}<p class="hint">Scanned after {{ earlier }} earlier message(s) in session <span class="mono">{{ scan.session_id }}</span>.</p>{% endif %}
+  {% if earlier %}<p class="hint">Scanned after {{ earlier }} earlier message(s) in session <span class="text-cell">{{ scan.session_id }}</span>.</p>{% endif %}
   {{ scan_details(scan) }}
   {% if scan.scan_id %}<p style="margin-top: 1rem"><a href="/scans/{{ scan.scan_id }}">Open scan {{ scan.scan_id }} in the audit log</a></p>{% endif %}
 </section>

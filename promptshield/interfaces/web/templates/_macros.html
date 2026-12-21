@@ -1,5 +1,5 @@
 {% macro verdict_badge(verdict) -%}
-{% if verdict %}<span class="badge badge-{{ verdict }}">{{ verdict | upper }}</span>{% else %}<span class="badge badge-none">NONE</span>{% endif %}
+{% set words = {"allow": "Allow", "sanitize": "Sanitize", "block": "Block"} %}{% if verdict %}<span class="badge badge-{{ verdict }}">{{ words[verdict] }}</span>{% else %}<span class="badge badge-none">None</span>{% endif %}
 {%- endmacro %}
 
 {% macro meter(score, risk) -%}
@@ -11,37 +11,48 @@
 {%- endmacro %}
 
 {% macro verdict_banner(scan, label="") -%}
-<div class="verdict-banner verdict-{{ scan.verdict }}">
-  {{ verdict_badge(scan.verdict) }}
+{% set words = {"allow": "Allowed", "sanitize": "Sanitized", "block": "Blocked"} %}
+<div class="stamp stamp-{{ scan.verdict }}">
+  <div class="stamp-word">{{ words[scan.verdict] }}</div>
   <div>
-    <strong>{% if scan.verdict == "block" %}Blocked{% elif scan.verdict == "sanitize" %}Sanitized{% else %}Allowed{% endif %}{% if label %} - {{ label }}{% endif %}</strong>
-    <div class="hint">Risk score {{ "%.2f" | format(scan.score) }} · {{ "%.0f" | format(scan.total_latency_ms) }} ms · profile {{ scan.policy_profile }}{% if scan.scan_id %} · <a href="/scans/{{ scan.scan_id }}">scan #{{ scan.scan_id }}</a>{% endif %}</div>
+    {% if label %}<div class="hint">{{ label }}</div>{% endif %}
+    {% set limits = thresholds(scan.policy_profile, scan.direction) %}
+    <div class="gauge" role="img" aria-label="Risk score {{ '%.2f' | format(scan.score) }}">
+      <div class="gauge-fill" style="width: {{ (scan.score * 100) | round(1) }}%"></div>
+      {% for limit in limits %}<div class="gauge-tick" style="left: {{ (limit * 100) | round(1) }}%"></div>{% endfor %}
+    </div>
+    <div class="gauge-scale">
+      {% if limits %}<span style="left: {{ (limits[0] * 100) | round(1) }}%">allow below {{ limits[0] }}</span><span style="left: {{ (limits[1] * 100) | round(1) }}%">block above {{ limits[1] }}</span>{% endif %}
+    </div>
+    <dl class="stamp-facts">
+      <div>Risk score <b>{{ "%.2f" | format(scan.score) }}</b></div>
+      <div>{{ "%.0f" | format(scan.total_latency_ms) }} ms</div>
+      <div>Profile {{ scan.policy_profile }}</div>
+      {% if scan.scan_id %}<div><a href="/scans/{{ scan.scan_id }}">Scan {{ scan.scan_id }} in the audit log</a></div>{% endif %}
+    </dl>
   </div>
 </div>
 {%- endmacro %}
 
 {% macro pipeline(steps) -%}
 {% if steps %}
-<div class="pipeline" aria-label="Detection tiers">
+<ol class="pipeline" aria-label="Detection tiers">
   {% for step in steps %}
-  <div class="step{% if not step.ran %} step-skipped{% elif step.is_ai %} step-ai{% endif %}">
-    <b>{{ step.title }}</b><small>{{ step.detail }} · {{ "ran" if step.ran else "skipped" }}</small>
-  </div>
-  {% if not loop.last %}<span class="arrow" aria-hidden="true">&rarr;</span>{% endif %}
+  <li class="step{% if not step.ran %} step-skipped{% elif step.is_ai %} step-ai{% endif %}"><b>{{ step.title }}</b><small>{{ step.detail }}{% if not step.ran %}, skipped{% endif %}</small></li>
   {% endfor %}
-</div>
+</ol>
 {% endif %}
 {%- endmacro %}
 
 {% macro findings_table(findings) -%}
 <table>
   <thead>
-    <tr><th scope="col">Detector</th><th scope="col">Score</th><th scope="col" class="num">Value</th><th scope="col">Reason</th><th scope="col" class="num">ms</th></tr>
+    <tr><th scope="col">Detector</th><th scope="col">Score</th><th scope="col" class="num">Value</th><th scope="col">Reason</th><th scope="col" class="num">Time (ms)</th></tr>
   </thead>
   <tbody>
     {% for finding in findings %}
     <tr>
-      <td>{{ finding.label }} {% if finding.is_ai %}<span class="chip chip-ai">AI</span>{% endif %}<br><span class="hint mono">{{ finding.detector }}</span></td>
+      <td>{{ finding.label }}{% if finding.is_ai %} <span class="chip chip-ai">AI</span>{% endif %}</td>
       <td>{{ meter(finding.score, finding.risk) }}</td>
       <td class="num">{{ "%.2f" | format(finding.score) }}</td>
       <td>{{ finding.reason }}</td>
@@ -64,45 +75,42 @@
 {% macro scan_details(scan, label="") -%}
 {{ verdict_banner(scan, label) }}
 {{ pipeline(scan.pipeline) }}
-<h3>Text (matches highlighted)</h3>
+<h3>Scanned text, matches underlined</h3>
 {{ highlighted(scan.segments) }}
 {% if scan.sanitized_text is not none %}
-<h3>Sanitized text (what is passed on)</h3>
+<h3>What is passed on</h3>
 <pre class="prompt">{{ scan.sanitized_text }}</pre>
 {% endif %}
 <h3>Findings</h3>
 <div class="panel-tight">{{ findings_table(scan.findings) }}</div>
 {% if scan.failures %}
-<h3>Failed detectors (scan continued without them)</h3>
+<h3>Detectors that failed (the scan went on without them)</h3>
 <ul class="failures">
   {% for failure in scan.failures %}<li>{{ failure.detector_name }}: {{ failure.reason }}</li>{% endfor %}
 </ul>
 {% endif %}
 <details>
-  <summary>Details: normalized text, tiers, session</summary>
+  <summary>Normalized text and session</summary>
   <dl class="facts" style="margin-top: .75rem">
     <dt>Direction</dt><dd>{{ scan.direction }}</dd>
     <dt>Tiers run</dt><dd>{{ scan.tiers_run }}</dd>
-    {% if scan.session_id %}<dt>Session</dt><dd class="mono">{{ scan.session_id }}</dd>{% endif %}
+    {% if scan.session_id %}<dt>Session</dt><dd>{{ scan.session_id }}</dd>{% endif %}
     {% if scan.created_at %}<dt>Time (UTC)</dt><dd>{{ scan.created_at.strftime("%Y-%m-%d %H:%M:%S") }}</dd>{% endif %}
   </dl>
-  <h3>Normalized text (what the detectors read)</h3>
+  <h3>Normalized text, as the detectors read it</h3>
   <pre class="prompt">{{ scan.normalized_text }}</pre>
 </details>
 {%- endmacro %}
 
-{% macro examples_panel(examples, title="Try an example") -%}
+{% macro examples_panel(examples, title="Examples") -%}
 <section class="panel examples" aria-label="{{ title }}">
   <h2>{{ title }}</h2>
-  <p class="hint">Click a case to fill the form and run it. <span class="chip chip-ai">AI</span> marks cases only the AI tiers catch.</p>
+  <span class="hint">Pick a case to fill the form and run it. Cases marked <span class="chip chip-ai">AI</span> are caught only by the AI tiers.</span>
   {% for example in examples %}
+  {% if loop.first or loop.previtem.category != example.category %}<div class="example-group">{{ example.category }}</div>{% endif %}
   <button type="button" class="example" data-example="{{ example.id }}" data-form="{{ example.form }}" data-values="{{ example.values_json }}" data-submit="true">
     <span class="example-title">{{ example.title }}</span>
-    <span class="example-meta">
-      <span class="chip">{{ example.category }}</span>
-      {% if example.needs_ai %}<span class="chip chip-ai">AI</span>{% endif %}
-      <span class="hint">expected</span> {{ verdict_badge(example.expected) }}
-    </span>
+    <span class="example-meta">Expected {{ verdict_badge(example.expected) }}{% if example.needs_ai %}<span class="chip chip-ai">AI</span>{% endif %}</span>
     <span class="example-why">{{ example.why }}</span>
   </button>
   {% endfor %}
