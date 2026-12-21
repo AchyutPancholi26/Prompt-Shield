@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import page_head %}
+{% from "_macros.html" import page_head with context %}
 {% block title %}Attack library{% endblock %}
 {% block content %}
 {{ page_head("Attack library", "Known attacks. Each one is stored with its embedding; the similarity detector compares every new message with all of them. Added attacks count immediately.") }}
@@ -26,7 +26,7 @@
     {% for sample in samples %}
     <tr>
       <td>{{ sample.sample_id }}</td>
-      <td class="mono">{{ sample.text | preview }}</td>
+      <td class="text-cell">{{ sample.text | preview }}</td>
       <td><span class="chip">{{ sample.category }}</span></td>
       <td>{{ sample.source.value }}</td>
       <td>{{ sample.created_at.strftime("%Y-%m-%d %H:%M") }}</td>

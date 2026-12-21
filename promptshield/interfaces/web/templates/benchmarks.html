@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import metrics_cells, page_head %}
+{% from "_macros.html" import metrics_cells, page_head with context %}
 {% block title %}Benchmarks{% endblock %}
 {% block content %}
 {{ page_head("Benchmarks", "Run every stored attack and benign sample through the firewall and measure precision, recall, false positive rate (FPR) and F1. Attacks are split in two halves, each scanned with the other half as the similarity library, so no attack is compared with itself.") }}

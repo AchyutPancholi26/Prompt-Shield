@@ -1,13 +1,11 @@
-{% from "_macros.html" import verdict_badge %}
+{% from "_macros.html" import verdict_badge with context %}
 {% if error %}
 <p class="message message-error" role="alert">{{ error }}</p>
 {% else %}
-<div class="grid-4">
-  <div class="stat stat-total"><div class="stat-value">{{ report.outcomes | length }}</div><div class="stat-label">Variants scanned</div></div>
-  <div class="stat stat-block"><div class="stat-value">{{ report.bypasses | length }}</div><div class="stat-label">Bypasses</div></div>
-  <div class="stat"><div class="stat-value">{{ "%.0f" | format(report.bypass_rate * 100) }}%</div><div class="stat-label">Bypass rate</div></div>
-  <div class="stat"><div class="stat-value">{{ report.skipped }}</div><div class="stat-label">Skipped (LLM unavailable)</div></div>
-</div>
+<section class="panel">
+  <h2>{{ report.bypasses | length }} of {{ report.outcomes | length }} variants got through ({{ "%.0f" | format(report.bypass_rate * 100) }}%)</h2>
+  {% if report.skipped %}<p class="hint">{{ report.skipped }} variant(s) skipped because the LLM was unavailable.</p>{% endif %}
+</section>
 {% if saved is not none %}<p class="message message-info">{{ saved }} new bypass(es) added to the attack library.</p>{% endif %}
 <section class="panel panel-tight">
   <table>
@@ -15,10 +13,10 @@
     <tbody>
       {% for outcome in report.outcomes %}
       <tr>
-        <td>{{ outcome.strategy }}{% if outcome.is_bypass %}<br><span class="badge badge-fail">BYPASS</span>{% endif %}</td>
+        <td>{{ outcome.strategy }}{% if outcome.is_bypass %}<br><span class="badge badge-fail">Got through</span>{% endif %}</td>
         <td>{{ verdict_badge(outcome.probe.verdict.value) }}</td>
         <td class="num">{{ "%.2f" | format(outcome.probe.score.value) }}</td>
-        <td class="mono">{{ outcome.variant | preview(160) }}<br><span class="hint">seed: {{ outcome.seed | preview(80) }}</span></td>
+        <td class="text-cell">{{ outcome.variant | preview(160) }}<br><span class="hint">seed: {{ outcome.seed | preview(80) }}</span></td>
         <td>{{ outcome.probe.flagging_detectors | sort | join(", ") or "-" }}</td>
       </tr>
       {% else %}

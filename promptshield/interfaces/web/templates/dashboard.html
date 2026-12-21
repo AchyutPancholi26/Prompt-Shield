@@ -1,49 +1,58 @@
 {% extends "base.html" %}
-{% from "_macros.html" import page_head, verdict_badge %}
+{% from "_macros.html" import page_head, verdict_badge with context %}
 {% block title %}Dashboard{% endblock %}
 {% block content %}
-{{ page_head("Dashboard", "PromptShield is a firewall for LLM applications. It checks user messages, retrieved documents, tool calls and the model's answers, and decides to ALLOW, SANITIZE or BLOCK each one.") }}
-<div class="grid-4">
-  <div class="stat stat-total"><div class="stat-value">{{ total }}</div><div class="stat-label">Scans logged</div></div>
-  <div class="stat stat-block"><div class="stat-value">{{ counts.block }}</div><div class="stat-label">Blocked</div></div>
-  <div class="stat stat-sanitize"><div class="stat-value">{{ counts.sanitize }}</div><div class="stat-label">Sanitized</div></div>
-  <div class="stat stat-allow"><div class="stat-value">{{ counts.allow }}</div><div class="stat-label">Allowed</div></div>
-</div>
+{{ page_head("Dashboard", "PromptShield checks what goes into and comes out of an LLM: user messages, retrieved documents, tool calls and the model's answers. Each one is allowed, sanitized or blocked.") }}
 <section class="panel">
-  <h2>How one message is checked</h2>
-  <div class="pipeline">
-    <div class="step"><b>Normalise</b><small>undo leetspeak, homoglyphs, Base64, invisible characters</small></div><span class="arrow" aria-hidden="true">&rarr;</span>
-    <div class="step"><b>Tier 1: Rules</b><small>24 regex rules, about 1 ms</small></div><span class="arrow" aria-hidden="true">&rarr;</span>
-    <div class="step step-ai"><b>Tier 2: AI</b><small>Prompt Guard 2 classifier + embedding similarity</small></div><span class="arrow" aria-hidden="true">&rarr;</span>
-    <div class="step step-ai"><b>Tier 3: LLM judge</b><small>only when the score is still uncertain</small></div><span class="arrow" aria-hidden="true">&rarr;</span>
-    <div class="step"><b>Policy</b><small>score to ALLOW / SANITIZE / BLOCK, logged</small></div>
+  <h2>{{ total }} scans logged</h2>
+  {% if total %}
+  <div class="share" role="img" aria-label="{{ counts.block }} blocked, {{ counts.sanitize }} sanitized, {{ counts.allow }} allowed">
+    {% for verdict in ["block", "sanitize", "allow"] %}<span class="share-{{ verdict }}" style="width: {{ (counts[verdict] / total * 100) | round(2) }}%"></span>{% endfor %}
   </div>
-  <p class="hint">A clear attack stops after tier 1. A message that looks safe still goes through tier 2, because rules cannot prove a message is safe.</p>
+  {% endif %}
+  <ul class="legend">
+    <li><span class="swatch share-block"></span><b>{{ counts.block }}</b>blocked</li>
+    <li><span class="swatch share-sanitize"></span><b>{{ counts.sanitize }}</b>sanitized</li>
+    <li><span class="swatch share-allow"></span><b>{{ counts.allow }}</b>allowed</li>
+  </ul>
 </section>
-<h2>Try it</h2>
-<div class="grid-tiles" style="margin-bottom: 1.25rem">
-  <a class="tile" href="/scan"><strong>Text scan</strong><span>Scan a user message or a model answer.</span></a>
-  <a class="tile" href="/documents"><strong>Documents</strong><span>Upload a file or paste a web page (RAG, indirect injection).</span></a>
-  <a class="tile" href="/tools"><strong>Tool calls</strong><span>Check agent tool arguments (exfiltration) and tool results (injection).</span></a>
-  <a class="tile" href="/chat"><strong>AI chat</strong><span>Talk to a real LLM protected end to end, and compare with no firewall.</span></a>
-  <a class="tile" href="/examples"><strong>Examples &amp; edge cases</strong><span>{{ example_count }} ready-made cases; run them all and see what passes.</span></a>
-  <a class="tile" href="/redteam"><strong>Red team</strong><span>Let the AI mutate known attacks and look for bypasses.</span></a>
-</div>
+<section class="panel">
+  <h2>How a message is checked</h2>
+  <ol class="pipeline">
+    <li class="step"><b>Normalize</b><small>Undo leetspeak, look-alike letters, Base64 and invisible characters</small></li>
+    <li class="step"><b>Rules</b><small>24 regex rules, about 1 ms</small></li>
+    <li class="step step-ai"><b>AI classifier</b><small>Prompt Guard 2 and similarity to known attacks</small></li>
+    <li class="step step-ai"><b>LLM judge</b><small>Only when the score is still uncertain</small></li>
+    <li class="step"><b>Policy</b><small>Turns the score into a verdict and logs it</small></li>
+  </ol>
+  <p class="hint">A clear attack stops after the rules. A message that looks safe still goes to the AI classifier, because rules cannot prove that a message is safe.</p>
+</section>
+<section class="panel">
+  <h2>What you can test</h2>
+  <dl class="tasks">
+    <div><dt><a href="/scan">Scan a message or an answer</a></dt><dd>Paste text a user would send, or text the model returned.</dd></div>
+    <div><dt><a href="/documents">Check a document</a></dt><dd>Upload a file or paste a web page before it goes into the model's context.</dd></div>
+    <div><dt><a href="/tools">Check a tool call</a></dt><dd>Arguments going out of your system, and results coming back into it.</dd></div>
+    <div><dt><a href="/chat">Chat with a protected model</a></dt><dd>See every check of a turn, and what the model says without them.</dd></div>
+    <div><dt><a href="/examples">Run the {{ example_count }} examples</a></dt><dd>Attacks, edge cases and harmless look-alikes, each with the verdict it should get.</dd></div>
+    <div><dt><a href="/redteam">Attack the firewall</a></dt><dd>Mutate known attacks and list the variants that get through.</dd></div>
+  </dl>
+</section>
 <section class="panel panel-tight">
-  <h2 style="padding: 1rem 1rem 0">Recent scans</h2>
+  <h2>Latest scans</h2>
   <table>
-    <thead><tr><th scope="col">ID</th><th scope="col">Direction</th><th scope="col">Verdict</th><th scope="col" class="num">Score</th><th scope="col">Text</th></tr></thead>
+    <thead><tr><th scope="col">Scan</th><th scope="col">Checked</th><th scope="col">Verdict</th><th scope="col" class="num">Score</th><th scope="col">Text</th></tr></thead>
     <tbody>
       {% for record in recent %}
       <tr>
         <td><a href="/scans/{{ record.scan_id }}">{{ record.scan_id }}</a></td>
-        <td>{{ record.direction.value }}</td>
+        <td>{{ record.direction.value | capitalize }}</td>
         <td>{{ verdict_badge(record.verdict.value) }}</td>
         <td class="num">{{ "%.2f" | format(record.score.value) }}</td>
-        <td class="mono"><a href="/scans/{{ record.scan_id }}">{{ record.original_text | preview }}</a></td>
+        <td class="text-cell">{{ record.original_text | preview }}</td>
       </tr>
       {% else %}
-      <tr><td colspan="5" class="empty">No scans yet. Start with an example.</td></tr>
+      <tr><td colspan="5" class="empty">Nothing scanned yet. <a href="/examples">Run the examples</a> to fill the log.</td></tr>
       {% endfor %}
     </tbody>
   </table>

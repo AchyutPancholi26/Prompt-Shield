@@ -1,8 +1,8 @@
 {% extends "base.html" %}
-{% from "_macros.html" import page_head, verdict_badge %}
+{% from "_macros.html" import page_head, verdict_badge with context %}
 {% block title %}Examples{% endblock %}
 {% block content %}
-{{ page_head("Examples & edge cases", "Every case PromptShield is expected to handle, with the verdict it should reach. Open a case on its page, or run the whole catalogue against the live firewall (including the AI tiers).") }}
+{{ page_head("Examples", "Each case is an attack, an edge case or a harmless look-alike, with the verdict PromptShield should reach. Open one on its own page, or run them all against the live firewall, AI tiers included.") }}
 <section class="panel">
   <form hx-post="/examples/run" hx-target="#run-results" method="post" action="/examples/run" class="row">
     <button type="submit">Run all {{ total }} examples</button>
@@ -13,13 +13,13 @@
 </section>
 {% for group, cases in groups %}
 <section class="panel panel-tight">
-  <h2 style="padding: 1rem 1rem 0">{{ group }} <span class="hint">({{ cases | length }})</span></h2>
+  <h2>{{ group }} <span class="hint">({{ cases | length }})</span></h2>
   <table>
     <thead><tr><th scope="col">Case</th><th scope="col">Category</th><th scope="col">Expected</th><th scope="col">Why</th><th scope="col"><span class="visually-hidden">Open</span></th></tr></thead>
     <tbody>
       {% for case in cases %}
       <tr>
-        <td><b>{{ case.title }}</b> {% if case.needs_ai %}<span class="chip chip-ai">AI</span>{% endif %}<br><span class="hint mono">{{ case.id }}</span></td>
+        <td><b>{{ case.title }}</b> {% if case.needs_ai %}<span class="chip chip-ai">AI</span>{% endif %}<br></td>
         <td>{{ case.category }}</td>
         <td>{{ verdict_badge(case.expected) }}</td>
         <td class="hint">{{ case.why }}</td>

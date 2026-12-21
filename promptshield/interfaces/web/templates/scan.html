@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import page_head, examples_panel %}
+{% from "_macros.html" import page_head, examples_panel with context %}
 {% block title %}Scan{% endblock %}
 {% block content %}
 {{ page_head("Scan", "Scan a user message before it reaches the model, or a model answer before it reaches the user.") }}

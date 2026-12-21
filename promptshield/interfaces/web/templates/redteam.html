@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import page_head %}
+{% from "_macros.html" import page_head with context %}
 {% block title %}Red team{% endblock %}
 {% block content %}
 {{ page_head("Red team", "Attack the firewall on purpose. Known attacks from the library are mutated (Base64, leetspeak, and with the LLM: paraphrase, role-play, language switch) and every variant is scanned. A variant that is ALLOWed is a bypass: a gap to fix.") }}

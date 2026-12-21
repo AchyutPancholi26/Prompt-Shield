@@ -1,9 +1,9 @@
-{% from "_macros.html" import scan_details, verdict_badge %}
+{% from "_macros.html" import scan_details, verdict_badge with context %}
 {% if error %}
 <p class="message message-error" role="alert">{{ error }}</p>
 {% else %}
 <section class="panel">
-  <h2>Tool call <span class="mono">{{ tool_name }}</span>: {{ verdict_badge(verdict) }}</h2>
+  <h2>Tool call <span class="text-cell">{{ tool_name }}</span>: {{ verdict_badge(verdict) }}</h2>
   <p class="hint">The overall verdict is the stricter of the two checks.</p>
 </section>
 <div class="grid-2">
