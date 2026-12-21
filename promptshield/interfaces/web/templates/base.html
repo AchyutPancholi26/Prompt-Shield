@@ -13,13 +13,13 @@
   <aside class="sidebar">
     <a class="brand" href="/">PromptShield</a>
     <nav aria-label="Main">
-      {% set groups = [
+      {% set nav_groups = [
         ("Overview", [("dashboard", "/", "Dashboard")]),
         ("Protect", [("scan", "/scan", "Text scan"), ("documents", "/documents", "Documents"), ("tools", "/tools", "Tool calls"), ("chat", "/chat", "AI chat")]),
         ("Test", [("examples", "/examples", "Examples"), ("redteam", "/redteam", "Red team"), ("benchmarks", "/benchmarks", "Benchmarks")]),
         ("Manage", [("scans", "/scans", "Audit log"), ("attacks", "/attacks", "Attack library"), ("policies", "/policies", "Policies")]),
       ] %}
-      {% for label, links in groups %}
+      {% for label, links in nav_groups %}
       <div class="nav-group">
         <div class="nav-label">{{ label }}</div>
         {% for key, href, text in links %}

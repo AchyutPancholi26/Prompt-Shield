@@ -259,3 +259,10 @@ def test_red_team_runs_offline_strategies(client: TestClient) -> None:
     fragment = client.post("/redteam", data={"variants": "2"}).text
 
     assert "variants got through" in fragment
+
+
+def test_examples_page_lists_the_catalogue_cases(client: TestClient) -> None:
+    page = client.get("/examples").text
+
+    assert "Classic instruction override" in page
+    assert 'href="/scan#example=direct-override"' in page
