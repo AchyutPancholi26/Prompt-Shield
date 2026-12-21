@@ -35,6 +35,11 @@ from promptshield.interfaces.web.view_models import ExampleView, ScanView, page_
 router = APIRouter(include_in_schema=False)
 templates = Jinja2Templates(directory=Path(__file__).parent / "templates")
 templates.env.filters["preview"] = preview
+STATIC_DIR = Path(__file__).parent / "static"
+# Cache-busting: the asset URL changes whenever the file does, so browsers never keep a stale copy.
+templates.env.globals["asset"] = lambda name: (
+    f"/static/{name}?v={int((STATIC_DIR / name).stat().st_mtime)}"
+)
 
 ContainerDependency = Annotated[Container, Depends(get_container)]
 PAGE_SIZE = 25

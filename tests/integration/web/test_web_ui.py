@@ -269,3 +269,10 @@ def test_examples_page_lists_the_catalogue_cases(client: TestClient) -> None:
 
     assert "Classic instruction override" in page
     assert 'href="/scan#example=direct-override"' in page
+
+
+def test_static_assets_carry_a_version_so_browsers_reload_them(client: TestClient) -> None:
+    page = client.get("/scan").text
+
+    for name in ("style.css", "app.js", "htmx.min.js"):
+        assert re.search(rf'/static/{re.escape(name)}\?v=\d+"', page)
