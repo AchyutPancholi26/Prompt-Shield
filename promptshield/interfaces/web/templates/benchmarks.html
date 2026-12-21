@@ -6,6 +6,7 @@
 {% if error %}<p class="message message-error" role="alert">{{ error }}</p>{% endif %}
 <form class="panel row" method="post" action="/benchmarks">
   <button type="submit">Run benchmark</button>
+  <span class="loading">Running the benchmark...</span>
   <span class="hint">With the AI tiers on this makes about two Groq calls per sample.</span>
 </form>
 <section class="panel panel-tight">

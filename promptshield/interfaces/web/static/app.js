@@ -31,6 +31,27 @@
     }
   });
 
+  // Busy state: top progress bar and a dimmed result area while a request runs.
+  var pending = 0;
+  function busy(on, target) {
+    pending = Math.max(0, pending + (on ? 1 : -1));
+    document.body.classList.toggle("busy", pending > 0);
+    if (target) target.classList.toggle("htmx-target-busy", on);
+  }
+  document.addEventListener("htmx:beforeRequest", function (e) { busy(true, e.detail.target); });
+  document.addEventListener("htmx:afterRequest", function (e) { busy(false, e.detail.target); });
+  // Plain forms (benchmark, attack library) reload the page: show the same state until it does.
+  document.addEventListener("submit", function (e) {
+    if (e.defaultPrevented || e.target.hasAttribute("hx-post")) return;
+    e.target.classList.add("htmx-request");
+    busy(true);
+  });
+  window.addEventListener("pageshow", function () {
+    pending = 0;
+    document.body.classList.remove("busy");
+    document.querySelectorAll("form.htmx-request").forEach(function (f) { f.classList.remove("htmx-request"); });
+  });
+
   window.addEventListener("DOMContentLoaded", function () {
     var match = location.hash.match(/^#example=(.+)$/);
     if (!match) return;
