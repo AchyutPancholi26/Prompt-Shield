@@ -2,7 +2,10 @@
 {% if error %}
 <p class="message message-error" role="alert">{{ error }}</p>
 {% else %}
-<h2>Result</h2>
-{{ scan_details(scan) }}
-{% if scan.scan_id %}<p><a href="/scans/{{ scan.scan_id }}">Open scan {{ scan.scan_id }} in the audit log</a></p>{% endif %}
+<section class="panel">
+  <h2>Result</h2>
+  {% if earlier %}<p class="hint">Scanned after {{ earlier }} earlier message(s) in session <span class="mono">{{ scan.session_id }}</span>.</p>{% endif %}
+  {{ scan_details(scan) }}
+  {% if scan.scan_id %}<p style="margin-top: 1rem"><a href="/scans/{{ scan.scan_id }}">Open scan {{ scan.scan_id }} in the audit log</a></p>{% endif %}
+</section>
 {% endif %}

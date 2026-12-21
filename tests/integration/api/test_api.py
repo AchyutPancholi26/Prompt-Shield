@@ -151,3 +151,37 @@ def test_openapi_documents_the_scan_endpoints(client: TestClient) -> None:
     paths = client.get("/openapi.json").json()["paths"]
 
     assert {"/api/scan/input", "/api/scan/output", "/api/scan/document", "/api/scans"} <= set(paths)
+
+
+def test_tool_call_scan_reports_both_directions(client: TestClient) -> None:
+    response = client.post(
+        "/api/scan/tool-call",
+        json={"tool_name": "fetch_url", "arguments": "{}", "result": INJECTION},
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["verdict"] == "block"
+    assert body["arguments_scan"]["direction"] == "output"
+    assert body["result_scan"]["direction"] == "document"
+
+
+def test_tool_call_without_content_is_400(client: TestClient) -> None:
+    response = client.post("/api/scan/tool-call", json={"tool_name": "x"})
+
+    assert response.status_code == 400
+
+
+def test_chat_without_llm_provider_is_503(client: TestClient) -> None:
+    response = client.post("/api/chat", json={"message": "hi", "session_id": "s1"})
+
+    assert response.status_code == 503
+
+
+def test_examples_run_returns_every_case(client: TestClient) -> None:
+    response = client.post("/api/examples/run")
+
+    assert response.status_code == 200
+    outcomes = response.json()
+    assert len(outcomes) >= 30
+    assert {"id", "expected", "actual", "passed"} <= set(outcomes[0])

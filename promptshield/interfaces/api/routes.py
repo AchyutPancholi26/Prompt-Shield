@@ -5,16 +5,24 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query
 
+from promptshield.application.protected_chat import ChatRequest
+from promptshield.application.tool_call_guard import ToolCall
 from promptshield.container import Container
+from promptshield.domain.errors import ProviderUnavailableError
 from promptshield.domain.models import Direction, ScanQuery, Verdict
 from promptshield.interfaces.api.schemas import (
     BenchmarkDetailResponse,
     BenchmarkRunResponse,
     BenchmarkSummaryResponse,
+    ChatRequestBody,
+    ChatTurnResponse,
+    ExampleOutcomeResponse,
     ScanDocumentRequest,
     ScanRecordResponse,
     ScanResponse,
     ScanTextRequest,
+    ScanToolCallRequest,
+    ToolCallResponse,
 )
 from promptshield.interfaces.dependencies import get_container
 
@@ -52,6 +60,31 @@ def scan_document(body: ScanDocumentRequest, container: ContainerDependency) -> 
     """Scan retrieved content (indirect injection) with the stricter document profile."""
     result = container.input_guard.scan_document(body.text, body.source)
     return ScanResponse.from_domain(result)
+
+
+@router.post("/scan/tool-call", summary="Scan an agent's tool call")
+def scan_tool_call(body: ScanToolCallRequest, container: ContainerDependency) -> ToolCallResponse:
+    """Arguments are scanned like model output (exfiltration), the result like a document."""
+    call = ToolCall(body.tool_name, body.arguments, body.result)
+    return ToolCallResponse.from_domain(container.tool_call_guard.scan(call, body.session_id))
+
+
+@router.post("/chat", summary="Chat with the protected AI assistant")
+def chat(body: ChatRequestBody, container: ContainerDependency) -> ChatTurnResponse:
+    """Input guard, document guard, the LLM, then the output guard; every stage is returned."""
+    protected_chat = container.protected_chat
+    if protected_chat is None:
+        raise ProviderUnavailableError("Chat needs PROMPTSHIELD_LLM_PROVIDER to be set")
+    request = ChatRequest(body.message, body.session_id, body.document, body.compare_unprotected)
+    return ChatTurnResponse.from_domain(protected_chat.ask(request))
+
+
+@router.post("/examples/run", summary="Run the example and edge case catalogue")
+def run_examples(container: ContainerDependency) -> list[ExampleOutcomeResponse]:
+    """Every example through its guard, compared with the expected verdict."""
+    runner = container.example_runner
+    outcomes = [runner.run(case) for case in container.example_catalog.cases()]
+    return [ExampleOutcomeResponse.from_domain(outcome) for outcome in outcomes]
 
 
 @router.get("/scans", summary="List logged scans")

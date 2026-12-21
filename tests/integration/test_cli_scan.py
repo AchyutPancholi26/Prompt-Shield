@@ -20,10 +20,11 @@ def _isolated_environment(monkeypatch: pytest.MonkeyPatch, database_url: str) ->
     for variable in (
         "PROMPTSHIELD_POLICY_PATH",
         "PROMPTSHIELD_RULES_PATH",
-        "PROMPTSHIELD_LLM_PROVIDER",
-        "PROMPTSHIELD_CLASSIFIER_ENABLED",
     ):
         monkeypatch.delenv(variable, raising=False)
+    # Environment variables win over the developer's .env: no AI provider in tests.
+    monkeypatch.setenv("PROMPTSHIELD_LLM_PROVIDER", "none")
+    monkeypatch.setenv("PROMPTSHIELD_CLASSIFIER_PROVIDER", "none")
     monkeypatch.setenv("PROMPTSHIELD_DATABASE_URL", database_url)
     # Never download models: the similarity detector must fail fast and fail-safe here.
     monkeypatch.setenv("PROMPTSHIELD_EMBEDDING_MODEL", "offline-test/missing-model")

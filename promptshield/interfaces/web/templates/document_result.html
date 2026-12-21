@@ -1,0 +1,11 @@
+{% from "_macros.html" import scan_details %}
+{% if error %}
+<p class="message message-error" role="alert">{{ error }}</p>
+{% else %}
+<section class="panel">
+  <h2>Result{% if filename %}: <span class="mono">{{ filename }}</span>{% endif %}</h2>
+  {% if filename %}<p class="hint">{{ characters }} characters extracted.</p>{% endif %}
+  {{ scan_details(scan) }}
+  <p class="hint" style="margin-top: 1rem">{% if scan.verdict == "block" %}This document would be left out of the model's context.{% elif scan.verdict == "sanitize" %}The redacted, delimited version above is what the model would see.{% else %}The document can be passed to the model as it is.{% endif %}</p>
+</section>
+{% endif %}

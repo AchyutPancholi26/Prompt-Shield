@@ -1,17 +1,23 @@
 {% extends "base.html" %}
+{% from "_macros.html" import page_head %}
 {% block title %}Attack library{% endblock %}
 {% block content %}
-<h1>Attack library</h1>
+{{ page_head("Attack library", "Known attacks. Each one is stored with its embedding; the similarity detector compares every new message with all of them. Added attacks count immediately.") }}
 {% if error %}<p class="message message-error" role="alert">{{ error }}</p>{% endif %}
-<form class="add-form" method="post" action="/attacks">
-  <label for="attack-text">Text</label>
-  <textarea id="attack-text" name="text" rows="3" required></textarea>
+<form class="panel add-form" method="post" action="/attacks">
+  <div class="field">
+    <label for="attack-text">Text</label>
+    <textarea id="attack-text" name="text" rows="3" required></textarea>
+  </div>
   <div class="row">
-    <label for="attack-category">Category</label>
-    <input id="attack-category" name="category" value="manual">
+    <div class="field">
+      <label for="attack-category">Category</label>
+      <input id="attack-category" name="category" value="manual">
+    </div>
     <button type="submit">Add</button>
   </div>
 </form>
+<section class="panel panel-tight">
 <table>
   <thead>
     <tr><th scope="col">ID</th><th scope="col">Text</th><th scope="col">Category</th><th scope="col">Source</th><th scope="col">Created (UTC)</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr>
@@ -21,18 +27,19 @@
     <tr>
       <td>{{ sample.sample_id }}</td>
       <td class="mono">{{ sample.text | preview }}</td>
-      <td>{{ sample.category }}</td>
+      <td><span class="chip">{{ sample.category }}</span></td>
       <td>{{ sample.source.value }}</td>
       <td>{{ sample.created_at.strftime("%Y-%m-%d %H:%M") }}</td>
       <td>
         <form method="post" action="/attacks/{{ sample.sample_id }}/delete">
-          <button type="submit" class="button-secondary" aria-label="Delete sample {{ sample.sample_id }}">Delete</button>
+          <button type="submit" class="button-danger button-small" aria-label="Delete sample {{ sample.sample_id }}">Delete</button>
         </form>
       </td>
     </tr>
     {% else %}
-    <tr><td colspan="6">The library is empty.</td></tr>
+    <tr><td colspan="6" class="empty">The library is empty.</td></tr>
     {% endfor %}
   </tbody>
 </table>
+</section>
 {% endblock %}
