@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% from "_macros.html" import scan_details with context %}
+{% block title %}Scan {{ scan.scan_id }}{% endblock %}
+{% block content %}
+<a class="crumb" href="/scans">Back to the audit log</a>
+<header class="page-head"><h1>Scan {{ scan.scan_id }}</h1></header>
+<section class="panel">{{ scan_details(scan) }}</section>
+{% endblock %}

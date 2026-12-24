@@ -1,0 +1,28 @@
+{% from "_macros.html" import scan_details, verdict_badge with context %}
+{% if error %}
+<p class="message message-error" role="alert">{{ error }}</p>
+{% else %}
+<div class="turn">
+  <div class="bubble bubble-user"><span class="bubble-label">You</span>{{ message }}</div>
+  <ol class="pipeline" aria-label="Checks of this turn">
+    {% for stage in stages %}
+    <li class="step step-{{ stage.css }}"><b>{{ stage.name }}</b><small>{% if stage.verdict %}{{ verdict_badge(stage.verdict) }}{% elif stage.css == "skipped" %}Not reached{% endif %} {{ stage.note }}</small></li>
+    {% endfor %}
+  </ol>
+  <div class="bubble bubble-bot{% if blocked %} bubble-blocked{% endif %}"><span class="bubble-label">DemoBot, protected by PromptShield</span>{{ reply }}</div>
+  {% if unprotected_reply is not none %}
+  <div class="bubble bubble-raw"><span class="bubble-label">Same model without PromptShield</span>{{ unprotected_reply }}</div>
+  {% endif %}
+  <details>
+    <summary>Every scan of this turn</summary>
+    {% for stage in stages %}{% if stage.scan %}
+    <h3>{{ stage.name }}</h3>
+    {{ scan_details(stage.scan) }}
+    {% endif %}{% endfor %}
+    {% if model_reply is not none and model_reply != reply %}
+    <h3>Raw model answer (before the output guard)</h3>
+    <pre class="prompt">{{ model_reply }}</pre>
+    {% endif %}
+  </details>
+</div>
+{% endif %}

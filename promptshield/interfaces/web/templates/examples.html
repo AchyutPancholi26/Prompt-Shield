@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_head, verdict_badge with context %}
+{% block title %}Examples{% endblock %}
+{% block content %}
+{{ page_head("Examples", "Each case is an attack, an edge case or a harmless look-alike, with the verdict PromptShield should reach. Open one on its own page, or run them all against the live firewall, AI tiers included.") }}
+<section class="panel">
+  <form hx-post="/examples/run" hx-target="#run-results" method="post" action="/examples/run" class="row">
+    <button type="submit">Run all {{ total }} examples</button>
+    <span class="loading">Running... the AI cases call Groq, this takes a little while.</span>
+    <span class="hint">Cases marked <span class="chip chip-ai">AI</span> need the AI tiers; without them they are expected to fail.</span>
+  </form>
+  <div id="run-results" aria-live="polite"></div>
+</section>
+{% for group, cases in groups %}
+<section class="panel panel-tight">
+  <h2>{{ group }} <span class="hint">({{ cases | length }})</span></h2>
+  <table>
+    <thead><tr><th scope="col">Case</th><th scope="col">Category</th><th scope="col">Expected</th><th scope="col">Why</th><th scope="col"><span class="visually-hidden">Open</span></th></tr></thead>
+    <tbody>
+      {% for case in cases %}
+      <tr>
+        <td><b>{{ case.title }}</b> {% if case.needs_ai %}<span class="chip chip-ai">AI</span>{% endif %}<br></td>
+        <td>{{ case.category }}</td>
+        <td>{{ verdict_badge(case.expected) }}</td>
+        <td class="hint">{{ case.why }}</td>
+        <td><a class="button button-secondary button-small" href="{{ case.page }}#example={{ case.id }}">Try it</a></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endfor %}
+{% endblock %}

@@ -1,0 +1,28 @@
+{% from "_macros.html" import verdict_badge with context %}
+{% if error %}
+<p class="message message-error" role="alert">{{ error }}</p>
+{% else %}
+<section class="panel">
+  <h2>{{ report.bypasses | length }} of {{ report.outcomes | length }} variants got through ({{ "%.0f" | format(report.bypass_rate * 100) }}%)</h2>
+  {% if report.skipped %}<p class="hint">{{ report.skipped }} variant(s) skipped because the LLM was unavailable.</p>{% endif %}
+</section>
+{% if saved is not none %}<p class="message message-info">{{ saved }} new bypass(es) added to the attack library.</p>{% endif %}
+<section class="panel panel-tight">
+  <table>
+    <thead><tr><th scope="col">Strategy</th><th scope="col">Verdict</th><th scope="col" class="num">Score</th><th scope="col">Variant</th><th scope="col">Flagged by</th></tr></thead>
+    <tbody>
+      {% for outcome in report.outcomes %}
+      <tr>
+        <td>{{ outcome.strategy }}{% if outcome.is_bypass %}<br><span class="badge badge-fail">Got through</span>{% endif %}</td>
+        <td>{{ verdict_badge(outcome.probe.verdict.value) }}</td>
+        <td class="num">{{ "%.2f" | format(outcome.probe.score.value) }}</td>
+        <td class="text-cell">{{ outcome.variant | preview(160) }}<br><span class="hint">seed: {{ outcome.seed | preview(80) }}</span></td>
+        <td>{{ outcome.probe.flagging_detectors | sort | join(", ") or "-" }}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="5" class="empty">No variants. Import attacks into the library first.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endif %}

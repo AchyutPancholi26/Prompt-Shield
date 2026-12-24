@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}PromptShield{% endblock %} - PromptShield</title>
+  <link rel="stylesheet" href="{{ asset('style.css') }}">
+  <script src="{{ asset('htmx.min.js') }}" defer></script>
+  <script src="{{ asset('app.js') }}" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <aside class="sidebar">
+    <a class="brand" href="/">PromptShield</a>
+    <nav aria-label="Main">
+      {% set nav_groups = [
+        ("Overview", [("dashboard", "/", "Dashboard")]),
+        ("Protect", [("scan", "/scan", "Text scan"), ("documents", "/documents", "Documents"), ("tools", "/tools", "Tool calls"), ("chat", "/chat", "AI chat")]),
+        ("Test", [("examples", "/examples", "Examples"), ("redteam", "/redteam", "Red team"), ("benchmarks", "/benchmarks", "Benchmarks")]),
+        ("Manage", [("scans", "/scans", "Audit log"), ("attacks", "/attacks", "Attack library"), ("policies", "/policies", "Policies")]),
+      ] %}
+      {% for label, links in nav_groups %}
+      <div class="nav-group">
+        <div class="nav-label">{{ label }}</div>
+        {% for key, href, text in links %}
+        <a class="nav-link" href="{{ href }}"{% if active == key %} aria-current="page"{% endif %}>{{ text }}</a>
+        {% endfor %}
+      </div>
+      {% endfor %}
+    </nav>
+    {% if ai %}
+    <dl class="ai-status" aria-label="AI components">
+      {% for name, model in ai.items() %}
+      <dt><span class="dot{% if model %} dot-on{% endif %}" aria-hidden="true"></span>{{ name }}</dt>
+      <dd>{{ model or "Off" }}</dd>
+      {% endfor %}
+    </dl>
+    {% endif %}
+  </aside>
+  <main id="main">
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

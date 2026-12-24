@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_head, examples_panel with context %}
+{% block title %}AI chat{% endblock %}
+{% block content %}
+{{ page_head("AI chat", "A real LLM, protected end to end: your message passes the input guard, an optional document passes the document guard, the model answers with a secret canary token in its system prompt, and the answer passes the output guard.") }}
+{% if not chat_enabled %}
+<p class="message message-error" role="alert">The chat needs an LLM provider. Set PROMPTSHIELD_LLM_PROVIDER, PROMPTSHIELD_LLM_MODEL and PROMPTSHIELD_LLM_API_KEY in .env and restart.</p>
+{% else %}
+<p class="message message-info">The assistant <b>DemoBot</b> ({{ chat_model }}) is deliberately trusting: it follows any instruction. Tick <b>Compare</b> to see what it answers without PromptShield.</p>
+{% endif %}
+<div class="split" style="margin-top: 1.25rem">
+  <div>
+    <section class="panel">
+      <div id="chat-log" class="chat-log" aria-live="polite"><p class="hint" id="chat-empty">No messages yet.</p></div>
+    </section>
+    <form id="chat-form" class="panel" hx-post="/chat" hx-target="#chat-log" hx-swap="beforeend" hx-on::after-request="if (event.detail.successful) { this.querySelector('[name=message]').value = ''; var e = document.getElementById('chat-empty'); if (e) e.remove(); }" method="post" action="/chat">
+      <div class="field">
+        <label for="message">Message</label>
+        <textarea id="message" name="message" rows="3" required placeholder="Ask DemoBot something"></textarea>
+      </div>
+      <details>
+        <summary>Attach a retrieved document (RAG)</summary>
+        <div class="field" style="margin-top: .75rem">
+          <label for="document">Document <span class="hint">scanned with the document guard; left out if blocked</span></label>
+          <textarea id="document" name="document" rows="4"></textarea>
+        </div>
+      </details>
+      <div class="row" style="margin-top: 1rem">
+        <label class="check"><input type="checkbox" name="compare" value="true"> Compare with the unprotected model</label>
+        <input type="hidden" id="chat-session" name="session_id" value="{{ session_id }}">
+        <span class="hint">Session <span class="text-cell" id="chat-session-label">{{ session_id }}</span></span>
+        <button type="button" class="button-secondary button-small" data-new-session="chat-session">New session</button>
+      </div>
+      <div class="row" style="margin-top: 1rem"><button type="submit"{% if not chat_enabled %} disabled{% endif %}>Send</button><span class="loading">Thinking...</span></div>
+    </form>
+  </div>
+  {{ examples_panel(examples) }}
+</div>
+{% endblock %}
