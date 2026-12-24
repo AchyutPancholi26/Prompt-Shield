@@ -24,7 +24,8 @@ def client(monkeypatch: pytest.MonkeyPatch, database_url: str) -> TestClient:
 
 
 def _scan(client: TestClient, text: str, direction: str = "input") -> str:
-    return client.post("/scan", data={"text": text, "direction": direction}).text
+    page: str = client.post("/scan", data={"text": text, "direction": direction}).text
+    return page
 
 
 @pytest.mark.parametrize(

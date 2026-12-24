@@ -1,7 +1,7 @@
 import httpx
 import pytest
 
-from promptshield.infrastructure.llm import http_json
+from promptshield.domain.errors import ProviderUnavailableError
 from promptshield.infrastructure.llm.http_json import (
     MAX_RETRY_WAIT_SECONDS,
     RATE_LIMIT_RETRIES,
@@ -12,7 +12,7 @@ from promptshield.infrastructure.llm.http_json import (
 @pytest.fixture(autouse=True)
 def _no_sleep(monkeypatch: pytest.MonkeyPatch) -> list[float]:
     waits: list[float] = []
-    monkeypatch.setattr(http_json.time, "sleep", waits.append)
+    monkeypatch.setattr("promptshield.infrastructure.llm.http_json.time.sleep", waits.append)
     return waits
 
 
@@ -39,7 +39,7 @@ def test_wait_is_capped_and_invalid_headers_wait_one_second(_no_sleep: list[floa
 
 
 def test_persistent_rate_limit_becomes_unavailable(_no_sleep: list[float]) -> None:
-    with pytest.raises(http_json.ProviderUnavailableError, match="HTTP 429"):
+    with pytest.raises(ProviderUnavailableError, match="HTTP 429"):
         _client([429]).post("https://x/y", {}, {})
 
     assert len(_no_sleep) == RATE_LIMIT_RETRIES

@@ -50,6 +50,7 @@ def test_attacks_import_reports_pending_embeddings_without_model() -> None:
 
     assert outcome.exit_code == 0
     assert "60 samples still need embeddings" in outcome.output
+    assert '".[ml]"' in outcome.output  # not swallowed as Rich markup
 
 
 def _write_file(tmp_path: Path, text: str) -> str:

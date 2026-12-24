@@ -102,7 +102,8 @@ def import_attacks(
     if report.embeddings_pending:
         console.print(
             f"{report.embeddings_pending} samples still need embeddings: install the ml extra "
-            '(pip install -e ".[ml]") and run the import again.'
+            '(pip install -e ".[ml]") and run the import again.',
+            markup=False,  # Rich would read "[ml]" as a style tag and drop it
         )
 
 

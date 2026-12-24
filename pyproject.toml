@@ -71,7 +71,7 @@ python_version = "3.11"
 plugins = ["pydantic.mypy"]
 
 [[tool.mypy.overrides]]
-module = ["sentence_transformers.*", "transformers.*"]
+module = ["sentence_transformers.*", "transformers.*", "huggingface_hub.*"]
 ignore_missing_imports = true
 
 
@@ -88,6 +88,8 @@ fail_under = 80
 show_missing = true
 
 [[tool.mypy.overrides]]
-# Hugging Face's logging helpers are untyped; this one module silences them.
+# Hugging Face's logging helpers are untyped; this one module silences them. Its
+# type: ignore is needed only when the ml extra is installed, so unused is fine.
 module = ["promptshield.infrastructure.huggingface_output"]
 disallow_untyped_calls = false
+warn_unused_ignores = false
