@@ -79,11 +79,6 @@ git clone https://github.com/AchyutPancholi26/Prompt-Shield.git
 cd Prompt-Shield
 ```
 
-> Until the review pull request is merged, the code is on the branch
-> `temp/all-phases`. Clone it with
-> `git clone -b temp/all-phases https://github.com/AchyutPancholi26/Prompt-Shield.git`,
-> or run `git checkout temp/all-phases` after cloning.
-
 ### 3. Create and activate a virtual environment
 
 The virtual environment keeps PromptShield's packages separate from the rest
