@@ -287,7 +287,7 @@ class Container:
         return Guard(analyzer, enforcer, self.scan_repository)
 
     def _engine(self, profile_name: str) -> PolicyEngine:
-        return PolicyEngine(self.policy.profile(profile_name))
+        return PolicyEngine(self.policy.get_profile(profile_name))
 
     def _probe_without(self, held_out_attacks: frozenset[str]) -> FirewallProbe:
         library = HeldOutAttackLibrary(self._attack_samples, held_out_attacks)
@@ -376,7 +376,7 @@ class Container:
         return LLMEndpoint(
             base_url=self._settings.llm_base_url or DEFAULT_LLM_BASE_URLS[provider],
             model=model,
-            api_key=_secret(self._settings),
+            api_key=_llm_api_key(self._settings),
             timeout_seconds=self._settings.llm_timeout_seconds,
         )
 
@@ -386,7 +386,7 @@ class Container:
         return OpenAICompatibleProvider(endpoint)
 
 
-def _secret(settings: Settings) -> str | None:
+def _llm_api_key(settings: Settings) -> str | None:
     return settings.llm_api_key.get_secret_value() if settings.llm_api_key else None
 
 

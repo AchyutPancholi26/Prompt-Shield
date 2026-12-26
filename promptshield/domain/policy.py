@@ -112,7 +112,7 @@ class Policy:
     def profile_names(self) -> list[str]:
         return sorted(self._profiles)
 
-    def profile(self, name: str) -> PolicyProfile:
+    def get_profile(self, name: str) -> PolicyProfile:
         if name not in self._profiles:
             raise UnknownPolicyProfileError(name, self.profile_names)
         return self._profiles[name]

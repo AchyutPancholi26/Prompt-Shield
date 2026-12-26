@@ -7,7 +7,7 @@ from dataclasses import replace
 
 from promptshield.application.guard import RequestAnalyzer
 from promptshield.application.scan_pipeline import ScanAnalysis, ScanPipeline
-from promptshield.domain.models import DetectorFinding, ScanRequest, Span
+from promptshield.domain.models import DetectorFinding, ScanRequest, Span, spans_of
 from promptshield.domain.ports import MessageRepository
 
 MULTI_TURN_DETECTOR = "multi_turn"
@@ -73,7 +73,7 @@ class ConversationAnalyzer(RequestAnalyzer):
 
 
 def _spans_in_last_message(window_analysis: ScanAnalysis, offset: int) -> tuple[Span, ...]:
-    spans: Iterable[Span] = (span for f in window_analysis.findings for span in f.spans)
+    spans: Iterable[Span] = spans_of(window_analysis.findings)
     return tuple(
         Span(max(span.start - offset, 0), span.end - offset) for span in spans if span.end > offset
     )
