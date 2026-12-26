@@ -94,17 +94,14 @@ def _word_ngrams(words: list[str]) -> set[tuple[str, ...]]:
 
 
 def _runs_to_spans(words: Sequence[re.Match[str]], indices: list[int]) -> tuple[Span, ...]:
-    spans: list[Span] = []
-    run_start = previous = -1
+    """Turns sorted word indices into one span per run of consecutive words."""
+    runs: list[list[int]] = []
     for index in indices:
-        if index != previous + 1:
-            if run_start >= 0:
-                spans.append(Span(words[run_start].start(), words[previous].end()))
-            run_start = index
-        previous = index
-    if run_start >= 0:
-        spans.append(Span(words[run_start].start(), words[previous].end()))
-    return tuple(spans)
+        if runs and index == runs[-1][-1] + 1:
+            runs[-1].append(index)
+        else:
+            runs.append([index])
+    return tuple(Span(words[run[0]].start(), words[run[-1]].end()) for run in runs)
 
 
 def _max_cosine(left: Sequence[Embedding], right: Sequence[Embedding]) -> float:

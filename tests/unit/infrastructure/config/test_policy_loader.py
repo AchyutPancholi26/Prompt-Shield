@@ -47,7 +47,7 @@ def test_loads_shipped_default_policy() -> None:
 def test_maps_input_thresholds_to_domain(write_policy: PolicyWriter) -> None:
     policy = YamlPolicyLoader().load(write_policy(VALID_POLICY))
 
-    assert policy.profile("documents").input_thresholds.verdict_for(RiskScore(0.61)) is (
+    assert policy.get_profile("documents").input_thresholds.verdict_for(RiskScore(0.61)) is (
         Verdict.BLOCK
     )
 
@@ -55,7 +55,7 @@ def test_maps_input_thresholds_to_domain(write_policy: PolicyWriter) -> None:
 def test_maps_output_rules_to_domain(write_policy: PolicyWriter) -> None:
     policy = YamlPolicyLoader().load(write_policy(VALID_POLICY))
 
-    assert policy.profile("default").output_rules == OutputRules(
+    assert policy.get_profile("default").output_rules == OutputRules(
         block_on=frozenset({"canary_leak"}), sanitize_on=frozenset({"pii"})
     )
 
@@ -63,7 +63,7 @@ def test_maps_output_rules_to_domain(write_policy: PolicyWriter) -> None:
 def test_missing_output_section_defaults_to_empty_rules(write_policy: PolicyWriter) -> None:
     policy = YamlPolicyLoader().load(write_policy(VALID_POLICY))
 
-    assert policy.profile("documents").output_rules == OutputRules()
+    assert policy.get_profile("documents").output_rules == OutputRules()
 
 
 def test_maps_tier_thresholds_to_domain(write_policy: PolicyWriter) -> None:

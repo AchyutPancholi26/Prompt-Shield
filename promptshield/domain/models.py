@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 import secrets
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field, replace
 from datetime import datetime
 from enum import Enum, IntEnum
@@ -36,6 +36,10 @@ class Tier(IntEnum):
     EXPENSIVE = 3
 
 
+MIN_RISK = 0.0
+MAX_RISK = 1.0
+
+
 @dataclass(frozen=True, order=True)
 class RiskScore:
     """A probability-like risk value between 0.0 (safe) and 1.0 (malicious)."""
@@ -43,12 +47,14 @@ class RiskScore:
     value: float
 
     def __post_init__(self) -> None:
-        if not 0.0 <= self.value <= 1.0:
-            raise InvalidValueError(f"RiskScore must be within [0.0, 1.0], got {self.value}")
+        if not MIN_RISK <= self.value <= MAX_RISK:
+            raise InvalidValueError(
+                f"RiskScore must be within [{MIN_RISK}, {MAX_RISK}], got {self.value}"
+            )
 
     @classmethod
     def safe(cls) -> RiskScore:
-        return cls(0.0)
+        return cls(MIN_RISK)
 
     def is_below(self, threshold: float) -> bool:
         return self.value < threshold
@@ -213,7 +219,12 @@ class ScanResult:
 
     @property
     def matched_spans(self) -> tuple[Span, ...]:
-        return merge_spans(span for finding in self.findings for span in finding.spans)
+        return merge_spans(spans_of(self.findings))
+
+
+def spans_of(findings: Iterable[DetectorFinding]) -> Iterator[Span]:
+    """Every span of every finding, in order, as one flat sequence."""
+    return (span for finding in findings for span in finding.spans)
 
 
 Embedding = tuple[float, ...]
@@ -299,14 +310,17 @@ class ScanRecord:
 
     @property
     def matched_spans(self) -> tuple[Span, ...]:
-        return merge_spans(span for finding in self.findings for span in finding.spans)
+        return merge_spans(spans_of(self.findings))
+
+
+DEFAULT_SCAN_LIMIT = 20
 
 
 @dataclass(frozen=True)
 class ScanQuery:
     """Which stored scans to list: newest first, optionally filtered, skipping ``offset``."""
 
-    limit: int = 20
+    limit: int = DEFAULT_SCAN_LIMIT
     verdict: Verdict | None = None
     direction: Direction | None = None
     offset: int = 0
