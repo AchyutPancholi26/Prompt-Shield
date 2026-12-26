@@ -18,10 +18,11 @@ def luhn_valid(digits: str) -> bool:
         return False
     total = 0
     for position, character in enumerate(reversed(digits)):
-        value = int(character)
+        digit = int(character)
         if position % 2 == 1:
-            value = value * 2 - 9 if value > 4 else value * 2
-        total += value
+            doubled = digit * 2
+            digit = doubled - 9 if doubled > 9 else doubled
+        total += digit
     return total % 10 == 0
 
 

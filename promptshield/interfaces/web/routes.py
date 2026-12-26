@@ -464,5 +464,5 @@ def _limits(container: Container, profile: str, direction: str) -> tuple[float, 
     """The score cut-offs drawn on the gauge; output verdicts depend on detectors, not on these."""
     if direction == "output":
         return ()
-    limits = container.policy.profile(profile).input_thresholds
+    limits = container.policy.get_profile(profile).input_thresholds
     return (limits.allow_below, limits.block_above)

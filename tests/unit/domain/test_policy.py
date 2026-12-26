@@ -89,13 +89,13 @@ class TestPolicy:
     def test_returns_requested_profile(self) -> None:
         policy = Policy({"default": self.default_profile}, self.tiers)
 
-        assert policy.profile("default") is self.default_profile
+        assert policy.get_profile("default") is self.default_profile
 
     def test_raises_specific_error_for_unknown_profile(self) -> None:
         policy = Policy({"default": self.default_profile}, self.tiers)
 
         with pytest.raises(UnknownPolicyProfileError, match=r"'strict'.*default"):
-            policy.profile("strict")
+            policy.get_profile("strict")
 
     def test_rejects_policy_without_profiles(self) -> None:
         with pytest.raises(PolicyConfigError, match="at least one profile"):

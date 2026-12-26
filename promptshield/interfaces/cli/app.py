@@ -12,7 +12,7 @@ from rich.console import Console
 
 from promptshield.container import Container
 from promptshield.domain.errors import PromptShieldError
-from promptshield.domain.models import SampleSource, ScanQuery, Verdict
+from promptshield.domain.models import DEFAULT_SCAN_LIMIT, SampleSource, ScanQuery, Verdict
 from promptshield.interfaces.cli.benchmark_report import BenchmarkReport, RedTeamTable
 from promptshield.interfaces.cli.log_report import LogReport
 from promptshield.interfaces.cli.scan_report import ScanReport
@@ -66,7 +66,7 @@ def scan_file(
 
 @app.command()
 def logs(
-    limit: Annotated[int, typer.Option(min=1, help="How many scans to show.")] = 20,
+    limit: Annotated[int, typer.Option(min=1, help="How many scans to show.")] = DEFAULT_SCAN_LIMIT,
     verdict: Annotated[Verdict | None, typer.Option(help="Show only this verdict.")] = None,
 ) -> None:
     """List the most recent scans from the audit log."""

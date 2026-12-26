@@ -19,7 +19,7 @@ from itertools import islice
 from promptshield.domain.models import ScanContent, Span, TrackedText
 from promptshield.domain.ports import TextNormalizer
 
-_TOKEN = re.compile(r"\S+")
+_NON_WHITESPACE_RUN = re.compile(r"\S+")
 _ASCII_LETTER = re.compile(r"[A-Za-z]")
 
 MIN_READABLE_LENGTH = 4
@@ -159,7 +159,7 @@ class LeetspeakStep(NormalizationStep):
     _TABLE = str.maketrans("013457@$", "oieastas")
 
     def apply(self, text: TrackedText) -> TrackedText:
-        return TrackedText(_TOKEN.sub(self._translate_word, text.text), text.origins)
+        return TrackedText(_NON_WHITESPACE_RUN.sub(self._translate_word, text.text), text.origins)
 
     def _translate_word(self, match: re.Match[str]) -> str:
         word = match.group()
@@ -174,7 +174,7 @@ class WhitespaceCollapseStep(NormalizationStep):
     def apply(self, text: TrackedText) -> TrackedText:
         builder = _TrackedTextBuilder()
         previous_end = 0
-        for match in _TOKEN.finditer(text.text):
+        for match in _NON_WHITESPACE_RUN.finditer(text.text):
             if not builder.is_empty:
                 builder.add(" ", text.origins[previous_end])
             builder.add_slice(text, Span(match.start(), match.end()))

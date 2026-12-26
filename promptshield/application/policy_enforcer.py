@@ -8,7 +8,13 @@ from dataclasses import dataclass
 
 from promptshield.application.sanitizer import Sanitizer
 from promptshield.application.scan_pipeline import ScanAnalysis
-from promptshield.domain.models import OUTPUT_MATCH_SCORE, DetectorFinding, Span, Verdict
+from promptshield.domain.models import (
+    OUTPUT_MATCH_SCORE,
+    DetectorFinding,
+    Span,
+    Verdict,
+    spans_of,
+)
 from promptshield.domain.policy import PolicyEngine
 
 
@@ -60,11 +66,13 @@ class InputPolicyEnforcer(Enforcer):
 
     def _spans_to_remove(self, text: str, findings: Sequence[DetectorFinding]) -> list[Span]:
         risky = [
-            f for f in findings if self._policy_engine.decide_input(f.score) is not Verdict.ALLOW
+            finding
+            for finding in findings
+            if self._policy_engine.decide_input(finding.score) is not Verdict.ALLOW
         ]
         if any(not finding.spans for finding in risky):
             return [Span(0, len(text))]
-        return [span for finding in findings for span in finding.spans]
+        return list(spans_of(findings))
 
 
 class OutputPolicyEnforcer(Enforcer):
@@ -83,12 +91,18 @@ class OutputPolicyEnforcer(Enforcer):
         return self._policy_engine.profile_name
 
     def decide(self, text: str, analysis: ScanAnalysis) -> Decision:
-        matched = [f for f in analysis.findings if not f.score.is_below(OUTPUT_MATCH_SCORE)]
+        matched = [
+            finding
+            for finding in analysis.findings
+            if not finding.score.is_below(OUTPUT_MATCH_SCORE)
+        ]
         verdict = self._policy_engine.decide_output(finding.detector_name for finding in matched)
         if verdict is not Verdict.SANITIZE:
             return Decision(verdict)
         sanitized_on = [
-            f for f in matched if self._policy_engine.sanitizes_output_of(f.detector_name)
+            finding
+            for finding in matched
+            if self._policy_engine.sanitizes_output_of(finding.detector_name)
         ]
         return Decision(
             verdict, self._sanitizer.sanitize(text, _spans_or_whole(text, sanitized_on))
@@ -99,4 +113,4 @@ def _spans_or_whole(text: str, findings: Sequence[DetectorFinding]) -> list[Span
     """Spans to sanitise; the whole text when a finding cannot locate its risk."""
     if any(not finding.spans for finding in findings):
         return [Span(0, len(text))]
-    return [span for finding in findings for span in finding.spans]
+    return list(spans_of(findings))

@@ -29,9 +29,9 @@ def load_yaml_model(
     path: Path, schema_type: type[SchemaT], error_type: type[ConfigurationError]
 ) -> SchemaT:
     """Reads ``path`` and validates its content into ``schema_type``."""
-    raw = _read_yaml(path, error_type)
+    parsed_yaml = _read_yaml(path, error_type)
     try:
-        return schema_type.model_validate(raw)
+        return schema_type.model_validate(parsed_yaml)
     except ValidationError as error:
         raise error_type(_describe_validation_errors(error)) from error
 
