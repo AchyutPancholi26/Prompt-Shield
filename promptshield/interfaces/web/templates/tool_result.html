@@ -1,0 +1,19 @@
+{% from "_macros.html" import scan_details, verdict_badge with context %}
+{% if error %}
+<p class="message message-error" role="alert">{{ error }}</p>
+{% else %}
+<section class="panel">
+  <h2>Tool call <span class="text-cell">{{ tool_name }}</span>: {{ verdict_badge(verdict) }}</h2>
+  <p class="hint">The overall verdict is the stricter of the two checks.</p>
+</section>
+<div class="grid-2">
+  <section class="panel">
+    <h2>Arguments (outgoing)</h2>
+    {% if arguments %}{{ scan_details(arguments, "exfiltration check") }}{% else %}<p class="hint">No arguments given.</p>{% endif %}
+  </section>
+  <section class="panel">
+    <h2>Result (incoming)</h2>
+    {% if result %}{{ scan_details(result, "injection check") }}{% else %}<p class="hint">No result given.</p>{% endif %}
+  </section>
+</div>
+{% endif %}

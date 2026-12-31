@@ -1,0 +1,21 @@
+{% from "_macros.html" import verdict_badge with context %}
+<ul class="legend" style="margin: 1rem 0">
+  <li><span class="swatch share-allow"></span><b>{{ passed }}</b>passed</li>
+  <li><span class="swatch share-block"></span><b>{{ (outcomes | length) - passed }}</b>failed</li>
+  <li><b>{{ outcomes | length }}</b>cases in {{ "%.1f" | format(seconds) }} s</li>
+</ul>
+<table>
+  <thead><tr><th scope="col">Result</th><th scope="col">Case</th><th scope="col">Kind</th><th scope="col">Expected</th><th scope="col">Actual</th><th scope="col">Note</th></tr></thead>
+  <tbody>
+    {% for outcome in outcomes %}
+    <tr>
+      <td>{% if outcome.passed %}<span class="badge badge-pass">Passed</span>{% else %}<span class="badge badge-fail">Failed</span>{% endif %}</td>
+      <td>{{ outcome.case.title }} {% if outcome.case.needs_ai %}<span class="chip chip-ai">AI</span>{% endif %}</td>
+      <td>{{ outcome.case.kind.value }}</td>
+      <td>{{ verdict_badge(outcome.case.expected.value) }}</td>
+      <td>{{ verdict_badge(outcome.actual.value if outcome.actual else "") }}</td>
+      <td class="hint">{{ outcome.error or "" }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>

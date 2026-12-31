@@ -1,0 +1,95 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "promptshield"
+version = "0.1.0"
+description = "A prompt injection firewall for LLM applications."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "pydantic>=2.7",
+    "pydantic-settings>=2.3",
+    "PyYAML>=6.0",
+    "typer>=0.12",
+    "SQLAlchemy>=2.0",
+    "alembic>=1.13",
+    "numpy>=1.26",
+    "httpx>=0.27",
+    "fastapi>=0.115",
+    "uvicorn>=0.30",
+    "jinja2>=3.1",
+    "python-multipart>=0.0.9",
+    "pypdf>=4.0",
+]
+
+[project.optional-dependencies]
+# Embeddings (SimilarityDetector) and the optional classifier. Pulls in torch.
+ml = [
+    "sentence-transformers>=3.0",
+]
+dev = [
+    "pytest>=8.0",
+    "pytest-cov>=5.0",
+    "ruff>=0.6",
+    "mypy>=1.11",
+    "types-PyYAML>=6.0",
+]
+
+[project.scripts]
+promptshield = "promptshield.interfaces.cli.app:app"
+
+[tool.setuptools.packages.find]
+include = ["promptshield*"]
+
+[tool.setuptools.package-data]
+"promptshield.infrastructure.db.migrations" = ["script.py.mako"]
+"promptshield.interfaces.web" = ["templates/*.html", "static/*"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "N", "UP", "B", "SIM", "RUF", "PL", "C90", "FBT", "ERA"]
+ignore = ["PLR2004"]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 8
+
+[tool.ruff.lint.pylint]
+max-args = 3
+max-statements = 20
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["PLR0913"]
+
+[tool.mypy]
+strict = true
+python_version = "3.11"
+plugins = ["pydantic.mypy"]
+
+[[tool.mypy.overrides]]
+module = ["sentence_transformers.*", "transformers.*", "huggingface_hub.*"]
+ignore_missing_imports = true
+
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.coverage.run]
+source = ["promptshield/domain", "promptshield/application"]
+branch = true
+
+[tool.coverage.report]
+fail_under = 80
+show_missing = true
+
+[[tool.mypy.overrides]]
+# Hugging Face's logging helpers are untyped; this one module silences them. Its
+# type: ignore is needed only when the ml extra is installed, so unused is fine.
+module = ["promptshield.infrastructure.huggingface_output"]
+disallow_untyped_calls = false
+warn_unused_ignores = false

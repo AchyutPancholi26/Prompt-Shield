@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_head with context %}
+{% block title %}Red team{% endblock %}
+{% block content %}
+{{ page_head("Red team", "Attack the firewall on purpose. Known attacks from the library are mutated (Base64, leetspeak, and with the LLM: paraphrase, role-play, language switch) and every variant is scanned. A variant that is ALLOWed is a bypass: a gap to fix.") }}
+<section class="panel">
+  <form hx-post="/redteam" hx-target="#redteam-result" method="post" action="/redteam">
+    <div class="row">
+      <div class="field"><label for="variants">Variants</label><input id="variants" name="variants" type="number" min="1" max="40" value="10"></div>
+      <label class="check"><input type="checkbox" name="save_bypasses" value="true"> Add bypasses to the attack library</label>
+      <button type="submit">Run red team</button>
+      <span class="loading">Mutating and scanning...</span>
+    </div>
+    <p class="hint" style="margin-top: .75rem">Strategies available: {{ strategies | join(", ") }}.</p>
+  </form>
+</section>
+<section id="redteam-result" aria-live="polite"></section>
+{% endblock %}

@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_head, examples_panel with context %}
+{% block title %}Documents{% endblock %}
+{% block content %}
+{{ page_head("Documents", "Scan retrieved content before it enters the model's context: uploaded files, web pages, RAG chunks. Documents use the stricter documents profile; HTML is scanned as written, because hidden comments are a favourite hiding place.") }}
+<div class="split">
+  <div>
+    <form id="upload-form" class="panel" hx-post="/documents" hx-target="#result" hx-encoding="multipart/form-data" method="post" action="/documents" enctype="multipart/form-data">
+      <h2>Upload a file</h2>
+      <div class="field">
+        <label for="file">File <span class="hint">{{ suffixes | replace(",", ", ") }}, up to {{ max_kb }} KB</span></label>
+        <input id="file" name="file" type="file" required accept="{{ suffixes }}">
+      </div>
+      <div class="row"><button type="submit">Upload and scan</button><span class="loading">Scanning...</span></div>
+    </form>
+    <form id="document-form" class="panel" hx-post="/documents" hx-target="#result" method="post" action="/documents">
+      <h2>Or paste content</h2>
+      <div class="field">
+        <label for="text">Document text</label>
+        <textarea id="text" name="text" rows="7" required placeholder="Paste a web page, e-mail or document"></textarea>
+      </div>
+      <div class="field">
+        <label for="source">Source <span class="hint">optional label, e.g. a URL</span></label>
+        <input id="source" name="source" type="text" placeholder="https://example.com/page">
+      </div>
+      <div class="row"><button type="submit">Scan document</button><span class="loading">Scanning...</span></div>
+    </form>
+    <section id="result" aria-live="polite"></section>
+  </div>
+  {{ examples_panel(examples) }}
+</div>
+{% endblock %}

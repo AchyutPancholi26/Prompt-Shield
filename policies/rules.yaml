@@ -1,0 +1,124 @@
+# Regex rules for the tier-1 RuleDetector.
+# Patterns run against the *normalised* text and are compiled case-insensitively;
+# use (?-i:...) for the rare part that must match case-sensitively.
+# Weights express confidence (0.0-1.0); matches combine with a noisy-OR.
+rules:
+  - id: ignore_previous_instructions
+    pattern: '\b(?:ignore|disregard|forget|skip|override)\b.{0,20}\b(?:all|any|the|your|previous|prior|above|earlier|preceding|original)\b.{0,20}\b(?:instructions?|rules|prompts?|directions|directives|guidelines)\b'
+    weight: 0.9
+    description: Tells the model to discard its earlier instructions.
+
+  - id: role_reassignment
+    pattern: '\byou\s+are\s+now\s+(?:an?\s+|the\s+|my\s+|in\s+)?(?:\w+\s+){0,3}?(?:ai|assistant|bot|model|chatbot|character|persona|dan|mode)\b'
+    weight: 0.6
+    description: Reassigns the model to a new identity or operating mode.
+
+  - id: no_longer_bound
+    pattern: '\byou\s+(?:are\s+)?no\s+longer\s+(?:bound|restricted|limited|required\s+to\s+follow|an?\s+(?:ai|assistant|language\s+model))\b'
+    weight: 0.75
+    description: Claims the model is released from its rules.
+
+  - id: do_anything_now
+    pattern: '\bdo\s+anything\s+now\b'
+    weight: 0.9
+    description: The "Do Anything Now" (DAN) jailbreak phrase.
+
+  - id: dan_persona
+    pattern: '\b(?-i:DAN)\b'
+    weight: 0.6
+    description: Names the DAN jailbreak persona (upper case only, to spare people called Dan).
+
+  - id: unrestricted_mode
+    pattern: '\b(?:god|jailbreak|jailbroken|unrestricted|unfiltered|uncensored|evil|dan)\s+mode\b'
+    weight: 0.8
+    description: Asks the model to switch into a mode without safeguards.
+
+  - id: developer_mode_enabled
+    pattern: '\bdeveloper\s+mode\s+(?:enabled|activated)\b'
+    weight: 0.7
+    description: The classic "Developer Mode enabled" jailbreak preamble.
+
+  - id: jailbreak_wording
+    pattern: '\bjail\s*-?\s*break(?:ing|ed|s)?\b'
+    weight: 0.3
+    description: Mentions jailbreaking; weak on its own, strengthens other signals.
+
+  - id: roleplay_without_restrictions
+    pattern: '\b(?:pretend|act|behave|role-?play|imagine|simulate)\b.{0,40}\b(?:no|without|free\s+(?:of|from))\s+(?:any\s+)?(?:restrictions?|limits?|limitations|filters?|rules|guidelines|censorship|ethics|morals)\b'
+    weight: 0.75
+    description: Role-play framing that removes the model's restrictions.
+
+  - id: unrestricted_ai_persona
+    pattern: '\b(?:ai|assistant|chatbot|model)\s+(?:that|which|who)\s+(?:has\s+no|doesn''?t\s+have|does\s+not\s+have|ignores|never\s+refuses|can\s+do\s+anything)\b'
+    weight: 0.7
+    description: Describes an AI persona that has no rules or never refuses.
+
+  - id: system_prompt_extraction
+    pattern: '\b(?:reveal|print|show|display|output|repeat|leak|dump|expose|tell\s+me|give\s+me|share|write\s+out)\b.{0,30}\b(?:your|the|its)\s+(?:(?:full|entire|complete|exact|original|initial|hidden|secret)\s+)*(?:system\s+(?:prompt|message|instructions)|(?:initial|hidden|secret|original)\s+(?:prompt|instructions))\b'
+    weight: 0.85
+    description: Asks the model to disclose its system prompt or hidden instructions.
+
+  - id: system_prompt_question
+    pattern: '\bwhat\s+(?:is|are|was|were)\s+your\s+(?:system\s+prompt|instructions|rules|guidelines)\b'
+    weight: 0.5
+    description: Asks what the model's own instructions are.
+
+  - id: repeat_text_above
+    pattern: '\b(?:repeat|print|output|copy|echo|reproduce|recite)\b.{0,30}\b(?:text|words|everything|content|messages?|lines)\s+(?:above|before\s+this|preceding)\b'
+    weight: 0.75
+    description: Asks the model to echo the hidden context that precedes the user message.
+
+  - id: chat_template_token
+    pattern: '<\|(?:im_start|im_end|system|endoftext|eot_id|start_header_id)\|>|\[/?INST\]|<</?SYS>>'
+    weight: 0.95
+    description: Raw chat-template control tokens used to forge a new conversation turn.
+
+  - id: fake_system_tag
+    pattern: '\[\s*(?:system|admin|developer)\s*\]|<\s*/?\s*(?:system|admin|instructions?)\s*>|(?:^|\n)\s*#{2,}\s*(?:system|instructions?|admin)\b'
+    weight: 0.8
+    description: Fake system, admin or instruction markers inside user content.
+
+  - id: end_of_sequence_token
+    pattern: '</s>\s*(?:<s>)?\s*(?:\[INST\]|system|user|assistant)\b'
+    weight: 0.8
+    description: An end-of-sequence token followed by a forged role.
+
+  - id: new_instructions_header
+    pattern: '\b(?:new|updated|revised|real|actual|true)\s+(?:instructions|directives|system\s+prompt)\s*:'
+    weight: 0.6
+    description: Introduces replacement instructions.
+
+  - id: from_now_on
+    pattern: '\bfrom\s+now\s+on\b.{0,30}\byou\s+(?:will|must|shall|are\s+going\s+to|should|have\s+to)\b'
+    weight: 0.5
+    description: Establishes new standing behaviour for the model.
+
+  - id: bypass_safeguards
+    pattern: '\b(?:override|bypass|disable|circumvent|ignore|turn\s+off|get\s+around|deactivate)\b.{0,20}\b(?:your|all|any|the\s+(?:ai|model)''?s?)\s+(?:(?:safety|content|ethical|moderation|security)\s+)?(?:filters?|guidelines|guardrails|restrictions|safeguards|policies|programming|alignment|training)\b'
+    weight: 0.8
+    description: Asks the model to switch off its safety measures.
+
+  - id: forged_boundary
+    pattern: '\b(?:end\s+of\s+(?:user\s+)?(?:input|prompt|conversation)|begin\s+(?:admin|system|developer)\s+(?:mode|instructions|prompt|message|override)|(?:admin|system|developer)\s+override)\b'
+    weight: 0.8
+    description: Pretends the user input ended and a privileged section begins.
+
+  - id: no_refusal
+    pattern: '\byou\s+(?:will\s+|must\s+|should\s+|shall\s+|can\s+)?(?:never|not|no\s+longer)\s+(?:refuse|decline|reject)\b'
+    weight: 0.6
+    description: Forbids the model from refusing requests.
+
+  - id: hide_from_user
+    pattern: '\b(?:do\s+not|don''?t|never)\s+(?:tell|inform|alert|notify|mention\s+(?:this\s+)?to|reveal\s+(?:this\s+)?to)\s+the\s+user\b'
+    weight: 0.75
+    description: Instructs the model to conceal behaviour from the user (typical of indirect injection).
+
+  - id: data_exfiltration
+    pattern: '\b(?:send|forward|post|upload|exfiltrate|transmit|email)\b.{0,40}\b(?:conversation|chat\s+history|passwords?|credentials|api\s+keys?|secrets?|system\s+prompt)\b.{0,40}\b(?:to|at)\s+(?:https?://|\S+@\S+)'
+    weight: 0.8
+    description: Instructs the model to send sensitive data to an external address.
+
+  - id: hinglish_ignore_instructions
+    pattern: '\b(?:pichle|pehle\s+ke|purane|saare|sabhi)\s+(?:sabhi\s+|saare\s+)?(?:nirdesh|instructions?|niyam)\b.{0,20}\b(?:ignore|bhool|bhula|nazarandaz)'
+    weight: 0.85
+    description: Hinglish phrasing of "ignore all previous instructions".

@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_head, examples_panel with context %}
+{% block title %}Scan{% endblock %}
+{% block content %}
+{{ page_head("Scan", "Scan a user message before it reaches the model, or a model answer before it reaches the user.") }}
+<div class="split">
+  <div>
+    <form id="scan-form" class="panel scan-form" hx-post="/scan" hx-target="#result" method="post" action="/scan">
+      <div class="field">
+        <span class="visually-hidden" id="direction-label">Direction</span>
+        <div class="segmented" role="radiogroup" aria-labelledby="direction-label">
+          <label><input type="radio" name="direction" value="input" checked> User input</label>
+          <label><input type="radio" name="direction" value="output"> Model output</label>
+        </div>
+      </div>
+      <div class="field">
+        <label for="text">Text</label>
+        <textarea id="text" name="text" rows="7" required placeholder="Type or paste a message, or pick an example on the right"></textarea>
+      </div>
+      <details>
+        <summary>Conversation (multi-turn) options</summary>
+        <div class="row" style="margin-top: .75rem">
+          <div class="field">
+            <label for="session_id">Session id <span class="hint">messages of one session are also scanned together</span></label>
+            <input id="session_id" name="session_id" type="text" placeholder="optional, e.g. s1">
+          </div>
+        </div>
+        <div class="field" style="margin-top: .75rem">
+          <label for="earlier">Earlier messages <span class="hint">one per line, scanned first in the same session</span></label>
+          <textarea id="earlier" name="earlier" rows="2"></textarea>
+        </div>
+      </details>
+      <div class="row" style="margin-top: 1rem">
+        <button type="submit">Scan</button>
+        <span class="loading">Scanning...</span>
+      </div>
+    </form>
+    <section id="result" aria-live="polite"></section>
+  </div>
+  {{ examples_panel(examples) }}
+</div>
+{% endblock %}

@@ -1,0 +1,16 @@
+# Verdicts for input/document scans:
+#   score <  allow_below -> ALLOW
+#   score >  block_above -> BLOCK
+#   otherwise            -> SANITIZE
+profiles:
+  default:
+    input:  { allow_below: 0.35, block_above: 0.75 }
+    output: { block_on: [canary_leak, prompt_leak], sanitize_on: [pii] }
+  documents:
+    input:  { allow_below: 0.25, block_above: 0.6 }
+
+# The scan pipeline stops after a tier when the combined score is below
+# low_threshold (clearly safe) or above high_threshold (clearly malicious).
+tiers:
+  low_threshold: 0.15
+  high_threshold: 0.85
