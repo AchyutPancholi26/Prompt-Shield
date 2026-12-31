@@ -36,5 +36,5 @@ class Settings(BaseSettings):
     llm_timeout_seconds: float = Field(default=20.0, gt=0)
     # Model answering in the web chat playground; defaults to llm_model.
     chat_model: str | None = None
-    # When set, every API call and web page needs this key; unset means local-only use.
+    # Every API call and web page needs this key; unset means a random key per server start.
     access_key: SecretStr | None = None

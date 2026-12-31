@@ -7,6 +7,7 @@ the class and register it in ``_detectors``; the pipeline itself never changes.
 from __future__ import annotations
 
 import logging
+import secrets
 from collections.abc import Callable
 from functools import cached_property
 
@@ -198,10 +199,20 @@ class Container:
             )
         )
 
+    @cached_property
+    def access_key(self) -> str:
+        """The key every request needs; a random one per process when none is configured."""
+        return self._configured_access_key or secrets.token_urlsafe(16)
+
     @property
-    def access_key(self) -> str | None:
+    def access_key_is_generated(self) -> bool:
+        return not self._configured_access_key
+
+    @property
+    def _configured_access_key(self) -> str:
+        """An empty PROMPTSHIELD_ACCESS_KEY (as in .env.example) counts as not configured."""
         key = self._settings.access_key
-        return key.get_secret_value() if key else None
+        return key.get_secret_value().strip() if key else ""
 
     @property
     def ai_components(self) -> dict[str, str | None]:

@@ -35,8 +35,7 @@ def create_app(container: Container) -> FastAPI:
     app.mount("/static", StaticFiles(directory=STATIC_DIRECTORY), name="static")
     app.include_router(api_router, prefix="/api")
     app.include_router(web_router)
-    if container.access_key is not None:
-        app.middleware("http")(_key_guard(container.access_key))
+    app.middleware("http")(_key_guard(container.access_key))
     for error_type, status in ERROR_STATUSES.items():
         app.add_exception_handler(error_type, _responder(status))
     return app

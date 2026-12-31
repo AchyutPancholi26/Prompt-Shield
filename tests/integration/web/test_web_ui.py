@@ -20,7 +20,8 @@ def client(monkeypatch: pytest.MonkeyPatch, database_url: str) -> TestClient:
     settings = Settings(
         _env_file=None, database_url=database_url, embedding_model="offline-test/missing-model"
     )
-    return TestClient(create_app(Container(settings)))
+    container = Container(settings)
+    return TestClient(create_app(container), headers={"X-API-Key": container.access_key})
 
 
 def _scan(client: TestClient, text: str, direction: str = "input") -> str:

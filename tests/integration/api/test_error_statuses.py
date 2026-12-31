@@ -17,8 +17,12 @@ def _app(monkeypatch: pytest.MonkeyPatch, database_url: str) -> FastAPI:
     return create_app(Container(Settings(_env_file=None, database_url=database_url)))
 
 
+def _client(app: FastAPI) -> TestClient:
+    return TestClient(app, headers={"X-API-Key": app.state.container.access_key})
+
+
 def test_missing_schema_is_a_server_error(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    client = TestClient(_app(monkeypatch, f"sqlite:///{(tmp_path / 'empty.db').as_posix()}"))
+    client = _client(_app(monkeypatch, f"sqlite:///{(tmp_path / 'empty.db').as_posix()}"))
 
     response = client.get("/api/scans")
 
@@ -35,6 +39,6 @@ def test_unavailable_provider_is_service_unavailable(
     def boom() -> None:
         raise ProviderUnavailableError("LLM down")
 
-    response = TestClient(app).get("/boom")
+    response = _client(app).get("/boom")
 
     assert (response.status_code, response.json()) == (503, {"detail": "LLM down"})

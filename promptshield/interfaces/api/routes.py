@@ -93,14 +93,12 @@ def list_scans(
 ) -> list[ScanRecordResponse]:
     """Newest first, optionally filtered by verdict and direction."""
     records = container.scan_repository.recent(filters.to_query())
-    include_text = container.access_key is not None
-    return [ScanRecordResponse.from_domain(record, include_text=include_text) for record in records]
+    return [ScanRecordResponse.from_domain(record) for record in records]
 
 
 @router.get("/scans/{scan_id}", summary="Get one logged scan")
 def get_scan(scan_id: int, container: ContainerDependency) -> ScanRecordResponse:
-    record = container.scan_repository.get(scan_id)
-    return ScanRecordResponse.from_domain(record, include_text=container.access_key is not None)
+    return ScanRecordResponse.from_domain(container.scan_repository.get(scan_id))
 
 
 @router.post("/benchmarks", summary="Run a benchmark")
