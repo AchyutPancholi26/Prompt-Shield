@@ -188,6 +188,12 @@ Then open in a browser:
 Stop the server with `Ctrl+C`. If port 8000 is busy, add `--port 8001` and use
 that port in the links.
 
+The server listens on `127.0.0.1` only, and there is no login by default, so
+the API leaves the raw prompt text out of `/api/scans`. To reach it from
+another machine, first set `PROMPTSHIELD_ACCESS_KEY` in `.env`: every API call
+then needs the header `X-API-Key: <key>`, and the browser asks for a login
+(any username, the key as password). Raw text is returned only when a key is set.
+
 ### 9. Optional: enable the ML and AI detectors
 
 These are not needed to run the app or the tests.

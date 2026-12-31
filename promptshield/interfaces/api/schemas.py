@@ -125,8 +125,9 @@ class ScanRecordResponse(BaseModel):
     created_at: datetime
     session_id: str | None
     direction: Direction
-    original_text: str
-    normalized_text: str
+    # None unless an access key protects the server: raw prompts can hold personal data.
+    original_text: str | None
+    normalized_text: str | None
     verdict: Verdict
     score: float
     policy_profile: str
@@ -135,14 +136,14 @@ class ScanRecordResponse(BaseModel):
     findings: list[FindingSchema]
 
     @classmethod
-    def from_domain(cls, record: ScanRecord) -> ScanRecordResponse:
+    def from_domain(cls, record: ScanRecord, *, include_text: bool) -> ScanRecordResponse:
         return cls(
             scan_id=record.scan_id,
             created_at=record.created_at,
             session_id=record.session_id,
             direction=record.direction,
-            original_text=record.original_text,
-            normalized_text=record.normalized_text,
+            original_text=record.original_text if include_text else None,
+            normalized_text=record.normalized_text if include_text else None,
             verdict=record.verdict,
             score=record.score.value,
             policy_profile=record.policy_profile,

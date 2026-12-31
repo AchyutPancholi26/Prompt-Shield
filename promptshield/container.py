@@ -199,6 +199,11 @@ class Container:
         )
 
     @property
+    def access_key(self) -> str | None:
+        key = self._settings.access_key
+        return key.get_secret_value() if key else None
+
+    @property
     def ai_components(self) -> dict[str, str | None]:
         """Model behind each AI component (None: switched off), for the status page."""
         settings = self._settings
